@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7da049fac5f12584f9f44ef09a7d0da0, type: 3}
+  m_Name: SO_Wagon_Armored
+  m_EditorClassIdentifier: Game.Runtime::IronCaravan.Runtime.WagonDefinition
+  displayName: "Korumal\u0131 Z\u0131rhl\u0131 Vagon"
+  kind: 2
+  mass: 25
+  capacity: 10
+  prefab: {fileID: 7494916255127902545, guid: 22e5161f9c5fd534c8996750485a0933, type: 3}

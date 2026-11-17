@@ -7,150 +7,71 @@ namespace IronCaravan.Editor
 {
     public static class SceneSetupHelper
     {
-        [MenuItem("Tools/Iron Caravan/Setup Sprint 1 Scene (Locomotive & Track)")]
-        public static void SetupSprint1Scene()
+        [MenuItem("Tools/Iron Caravan/Setup Sprint 2 Scene (Wagons & Train Chain)")]
+        public static void SetupSprint2Scene()
         {
-            // 1. Klasör yollarını hazırla
+            // 1. Klasörleri hazırla
             string matFolder = "Assets/_Project/Art/Materials";
             string prefabFolder = "Assets/_Project/Prefabs";
+            string dataFolder = "Assets/_Project/Data";
             if (!Directory.Exists(matFolder)) Directory.CreateDirectory(matFolder);
             if (!Directory.Exists(prefabFolder)) Directory.CreateDirectory(prefabFolder);
+            if (!Directory.Exists(dataFolder)) Directory.CreateDirectory(dataFolder);
 
-            // 2. Basit URP Materyallerini oluştur
+            // 2. Materyalleri hazırla
             Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
             Material matBlack = CreateOrGetMaterial(matFolder + "/Mat_Locomotive_Black.mat", shader, new Color(0.12f, 0.12f, 0.14f));
-            Material matOrange = CreateOrGetMaterial(matFolder + "/Mat_Cabin_Orange.mat", shader, new Color(0.92f, 0.55f, 0.22f)); // Slayt 1'deki turuncu tren
+            Material matOrange = CreateOrGetMaterial(matFolder + "/Mat_Cabin_Orange.mat", shader, new Color(0.92f, 0.55f, 0.22f));
             Material matSteel = CreateOrGetMaterial(matFolder + "/Mat_Rail_Steel.mat", shader, new Color(0.7f, 0.72f, 0.75f));
             Material matWood = CreateOrGetMaterial(matFolder + "/Mat_Wood_Tie.mat", shader, new Color(0.35f, 0.22f, 0.14f));
-            Material matGround = CreateOrGetMaterial(matFolder + "/Mat_Ground.mat", shader, new Color(0.48f, 0.44f, 0.38f)); // Bozkır zemini
+            Material matGround = CreateOrGetMaterial(matFolder + "/Mat_Ground.mat", shader, new Color(0.48f, 0.44f, 0.38f));
+            Material matCargo = CreateOrGetMaterial(matFolder + "/Mat_Cargo_Teal.mat", shader, new Color(0.2f, 0.45f, 0.55f));
+            Material matArmored = CreateOrGetMaterial(matFolder + "/Mat_Armored_Iron.mat", shader, new Color(0.28f, 0.28f, 0.32f));
 
             AssetDatabase.SaveAssets();
 
-            // 3. Sahneyi temiz bir şekilde hazırla
-            GameObject existingTrack = GameObject.Find("RailTrack");
-            if (existingTrack != null) Object.DestroyImmediate(existingTrack);
+            // 3. Kargo Vagonu Prefab'ı Oluştur (Slayt 8)
+            GameObject cargoPrefabObj = CreateWagonModel("Wagon_Cargo", matCargo, matBlack, matSteel, isArmored: false);
+            string cargoPrefabPath = prefabFolder + "/Wagon_Cargo.prefab";
+            GameObject savedCargoPrefab = PrefabUtility.SaveAsPrefabAsset(cargoPrefabObj, cargoPrefabPath);
+            Object.DestroyImmediate(cargoPrefabObj);
 
-            GameObject existingLoco = GameObject.Find("Black Devotion");
-            if (existingLoco != null) Object.DestroyImmediate(existingLoco);
+            // 4. Zırhlı Vagon Prefab'ı Oluştur (Slayt 8)
+            GameObject armoredPrefabObj = CreateWagonModel("Wagon_Armored", matArmored, matBlack, matSteel, isArmored: true);
+            string armoredPrefabPath = prefabFolder + "/Wagon_Armored.prefab";
+            GameObject savedArmoredPrefab = PrefabUtility.SaveAsPrefabAsset(armoredPrefabObj, armoredPrefabPath);
+            Object.DestroyImmediate(armoredPrefabObj);
 
-            // 4. Rayları Oluştur (100 metre uzunluğunda düz hat)
-            GameObject trackRoot = new GameObject("RailTrack");
-            
-            // Zemin
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.parent = trackRoot.transform;
-            ground.transform.position = new Vector3(0, -0.1f, 40f);
-            ground.transform.localScale = new Vector3(4f, 1f, 12f);
-            ground.GetComponent<MeshRenderer>().sharedMaterial = matGround;
+            // 5. Slayt 11: ScriptableObject Veri Dosyalarını Oluştur
+            CreateWagonDefinitionAsset(dataFolder + "/SO_Wagon_Cargo.asset", "Ağır Yük Vagonu", WagonKind.Cargo, 15f, 50, savedCargoPrefab);
+            CreateWagonDefinitionAsset(dataFolder + "/SO_Wagon_Armored.asset", "Korumalı Zırhlı Vagon", WagonKind.Armored, 25f, 10, savedArmoredPrefab);
 
-            // Sol ve Sağ Raylar
-            float railGauge = 1.0f; // Ray aralığı
-            float trackLength = 120f;
-            
-            GameObject leftRail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            leftRail.name = "LeftRail";
-            leftRail.transform.parent = trackRoot.transform;
-            leftRail.transform.position = new Vector3(-railGauge / 2f, 0.05f, trackLength / 2f - 20f);
-            leftRail.transform.localScale = new Vector3(0.08f, 0.1f, trackLength);
-            leftRail.GetComponent<MeshRenderer>().sharedMaterial = matSteel;
-
-            GameObject rightRail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rightRail.name = "RightRail";
-            rightRail.transform.parent = trackRoot.transform;
-            rightRail.transform.position = new Vector3(railGauge / 2f, 0.05f, trackLength / 2f - 20f);
-            rightRail.transform.localScale = new Vector3(0.08f, 0.1f, trackLength);
-            rightRail.GetComponent<MeshRenderer>().sharedMaterial = matSteel;
-
-            // Ahşap Traversler (Her 1.2 metrede bir)
-            GameObject tiesGroup = new GameObject("Sleepers");
-            tiesGroup.transform.parent = trackRoot.transform;
-            for (float z = -20f; z < trackLength - 20f; z += 1.2f)
+            // 6. Sahnedeki Lokomotifi bul ve Prefab referanslarını bağla
+            GameObject loco = GameObject.Find("Black Devotion");
+            if (loco != null)
             {
-                GameObject tie = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                tie.name = "Sleeper";
-                tie.transform.parent = tiesGroup.transform;
-                tie.transform.position = new Vector3(0, 0f, z);
-                tie.transform.localScale = new Vector3(1.6f, 0.06f, 0.35f);
-                tie.GetComponent<MeshRenderer>().sharedMaterial = matWood;
-            }
-
-            // 5. Lokomotifi Oluştur ("Black Devotion" - Slayt 1 ve Slayt 8)
-            GameObject loco = new GameObject("Black Devotion");
-            loco.transform.position = new Vector3(0, 0.5f, 0);
-
-            // Bileşenler (Slayt 8: Rigidbody + LocomotiveController)
-            Rigidbody rb = loco.AddComponent<Rigidbody>();
-            rb.isKinematic = true;
-            loco.AddComponent<LocomotiveController>();
-
-            // Ana Şasi (Gövde)
-            GameObject chassis = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            chassis.name = "Chassis";
-            chassis.transform.parent = loco.transform;
-            chassis.transform.localPosition = new Vector3(0, 0.15f, 0);
-            chassis.transform.localScale = new Vector3(1.3f, 0.3f, 3.6f);
-            chassis.GetComponent<MeshRenderer>().sharedMaterial = matBlack;
-
-            // Kazan (Boiler - Ön Bölüm)
-            GameObject boiler = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            boiler.name = "Boiler";
-            boiler.transform.parent = loco.transform;
-            boiler.transform.localPosition = new Vector3(0, 0.65f, 0.5f);
-            boiler.transform.localRotation = Quaternion.Euler(90f, 0, 0);
-            boiler.transform.localScale = new Vector3(1.1f, 1.2f, 1.1f);
-            boiler.GetComponent<MeshRenderer>().sharedMaterial = matBlack;
-
-            // Sürücü Kabini (Kabin - Arka Bölüm - Slayt 1'deki turuncu ton)
-            GameObject cabin = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cabin.name = "Cabin";
-            cabin.transform.parent = loco.transform;
-            cabin.transform.localPosition = new Vector3(0, 0.85f, -1.1f);
-            cabin.transform.localScale = new Vector3(1.28f, 1.3f, 1.3f);
-            cabin.GetComponent<MeshRenderer>().sharedMaterial = matOrange;
-
-            // Baca (Chimney)
-            GameObject chimney = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            chimney.name = "Chimney";
-            chimney.transform.parent = loco.transform;
-            chimney.transform.localPosition = new Vector3(0, 1.35f, 1.2f);
-            chimney.transform.localScale = new Vector3(0.3f, 0.4f, 0.3f);
-            chimney.GetComponent<MeshRenderer>().sharedMaterial = matBlack;
-
-            // Ön Far (Headlight)
-            GameObject lightBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lightBox.name = "Headlight";
-            lightBox.transform.parent = loco.transform;
-            lightBox.transform.localPosition = new Vector3(0, 0.65f, 1.8f);
-            lightBox.transform.localScale = new Vector3(0.3f, 0.3f, 0.2f);
-            lightBox.GetComponent<MeshRenderer>().sharedMaterial = matOrange;
-
-            // Tekerlekler (Her iki tarafa 3'er adet)
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int w = -1; w <= 1; w++)
+                var controller = loco.GetComponent<LocomotiveController>();
+                if (controller != null)
                 {
-                    GameObject wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    wheel.name = "Wheel";
-                    wheel.transform.parent = loco.transform;
-                    wheel.transform.localPosition = new Vector3(side * 0.68f, -0.05f, w * 1.0f);
-                    wheel.transform.localRotation = Quaternion.Euler(0, 0, 90f);
-                    wheel.transform.localScale = new Vector3(0.5f, 0.08f, 0.5f);
-                    wheel.GetComponent<MeshRenderer>().sharedMaterial = matSteel;
+                    SerializedObject so = new SerializedObject(controller);
+                    so.FindProperty("cargoWagonPrefab").objectReferenceValue = savedCargoPrefab;
+                    so.FindProperty("armoredWagonPrefab").objectReferenceValue = savedArmoredPrefab;
+                    so.FindProperty("speed").floatValue = 10f;
+                    so.FindProperty("cameraOffset").vector3Value = new Vector3(14f, 15f, -14f);
+                    so.ApplyModifiedProperties();
                 }
             }
 
-            // 6. Prefab olarak kaydet (Slayt 8 kuralı)
-            PrefabUtility.SaveAsPrefabAsset(loco, prefabFolder + "/Locomotive_BlackDevotion.prefab");
-            PrefabUtility.SaveAsPrefabAsset(trackRoot, prefabFolder + "/RailTrack.prefab");
+            // Ray hattını uzat ve telgraf direklerini ekle (hareket hissi için)
+            ExtendTrackAndAddPoles(matSteel, matWood);
 
-            // 7. Kamerayı 3D İzometrik Açıya Getir (Slayt 3)
+            // Kamerayı geniş açılı pozisyona al
             Camera cam = Camera.main;
             if (cam != null)
             {
-                cam.transform.position = new Vector3(7f, 7f, -7f);
-                cam.transform.rotation = Quaternion.Euler(30f, -40f, 0f);
+                cam.transform.position = new Vector3(14f, 15f, -14f);
+                cam.transform.rotation = Quaternion.Euler(35f, -40f, 0f);
             }
 
             // Sahneyi kaydet
@@ -158,7 +79,143 @@ namespace IronCaravan.Editor
                 UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene()
             );
 
-            Debug.Log("<color=green><b>[Iron Caravan]</b> 1. Aşama Lokomotif ve Ray Sistemi Başarıyla Kuruldu!</color>");
+            Debug.Log("<color=green><b>[Iron Caravan]</b> 2. Aşama (Geniş Kamera & Vagon Zinciri) Başarıyla Güncellendi!</color>");
+        }
+
+        private static GameObject CreateWagonModel(string name, Material bodyMat, Material frameMat, Material wheelMat, bool isArmored)
+        {
+            GameObject wagon = new GameObject(name);
+            wagon.AddComponent<WagonView>();
+
+            // Alt Şasi
+            GameObject chassis = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            chassis.name = "Chassis";
+            chassis.transform.parent = wagon.transform;
+            chassis.transform.localPosition = new Vector3(0, 0.15f, 0);
+            chassis.transform.localScale = new Vector3(1.25f, 0.25f, 3.2f);
+            chassis.GetComponent<MeshRenderer>().sharedMaterial = frameMat;
+
+            // Vagon Ana Gövdesi (Kasa)
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.name = "Body";
+            body.transform.parent = wagon.transform;
+            body.transform.localPosition = new Vector3(0, 0.75f, 0);
+            body.transform.localScale = isArmored ? new Vector3(1.35f, 1.1f, 3.1f) : new Vector3(1.2f, 0.95f, 3.0f);
+            body.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
+
+            // Zırh Plakaları
+            if (isArmored)
+            {
+                GameObject shield = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                shield.name = "ArmorPlate";
+                shield.transform.parent = wagon.transform;
+                shield.transform.localPosition = new Vector3(0, 1.35f, 0);
+                shield.transform.localScale = new Vector3(1.1f, 0.2f, 2.8f);
+                shield.GetComponent<MeshRenderer>().sharedMaterial = frameMat;
+            }
+
+            // Tekerlekler (4 adet)
+            float[] zOffsets = { -0.9f, 0.9f };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                foreach (float z in zOffsets)
+                {
+                    GameObject wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    wheel.name = "Wheel";
+                    wheel.transform.parent = wagon.transform;
+                    wheel.transform.localPosition = new Vector3(side * 0.65f, -0.05f, z);
+                    wheel.transform.localRotation = Quaternion.Euler(0, 0, 90f);
+                    wheel.transform.localScale = new Vector3(0.5f, 0.08f, 0.5f);
+                    wheel.GetComponent<MeshRenderer>().sharedMaterial = wheelMat;
+                }
+            }
+
+            return wagon;
+        }
+
+        private static void CreateWagonDefinitionAsset(string path, string displayName, WagonKind kind, float mass, int cap, GameObject prefab)
+        {
+            WagonDefinition asset = AssetDatabase.LoadAssetAtPath<WagonDefinition>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<WagonDefinition>();
+                SerializedObject so = new SerializedObject(asset);
+                so.FindProperty("displayName").stringValue = displayName;
+                so.FindProperty("kind").enumValueIndex = (int)kind;
+                so.FindProperty("mass").floatValue = mass;
+                so.FindProperty("capacity").intValue = cap;
+                so.FindProperty("prefab").objectReferenceValue = prefab;
+                so.ApplyModifiedProperties();
+
+                AssetDatabase.CreateAsset(asset, path);
+            }
+        }
+
+        private static void ExtendTrackAndAddPoles(Material matSteel, Material matWood)
+        {
+            GameObject trackRoot = GameObject.Find("RailTrack");
+            if (trackRoot == null) return;
+
+            // Zemin ve rayları 400 metreye kadar uzat
+            Transform ground = trackRoot.transform.Find("Ground");
+            if (ground != null)
+            {
+                ground.position = new Vector3(0, -0.1f, 150f);
+                ground.localScale = new Vector3(6f, 1f, 40f);
+            }
+
+            Transform leftRail = trackRoot.transform.Find("LeftRail");
+            Transform rightRail = trackRoot.transform.Find("RightRail");
+            if (leftRail != null)
+            {
+                leftRail.position = new Vector3(-0.5f, 0.05f, 150f);
+                leftRail.localScale = new Vector3(0.08f, 0.1f, 350f);
+            }
+            if (rightRail != null)
+            {
+                rightRail.position = new Vector3(0.5f, 0.05f, 150f);
+                rightRail.localScale = new Vector3(0.08f, 0.1f, 350f);
+            }
+
+            // Ray traversleri
+            Transform tiesGroup = trackRoot.transform.Find("Sleepers");
+            if (tiesGroup != null)
+            {
+                for (float z = 100f; z < 320f; z += 1.2f)
+                {
+                    GameObject tie = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    tie.name = "Sleeper";
+                    tie.transform.parent = tiesGroup;
+                    tie.transform.position = new Vector3(0, 0f, z);
+                    tie.transform.localScale = new Vector3(1.6f, 0.06f, 0.35f);
+                    tie.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+                }
+            }
+
+            // Telgraf Direkleri (Slayt 4: Yol kenarında hareket hissini güçlendirir)
+            Transform existingPoles = trackRoot.transform.Find("TelegraphPoles");
+            if (existingPoles != null) Object.DestroyImmediate(existingPoles.gameObject);
+
+            GameObject polesGroup = new GameObject("TelegraphPoles");
+            polesGroup.transform.parent = trackRoot.transform;
+
+            for (float z = -20f; z < 320f; z += 15f)
+            {
+                GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pole.name = "Pole";
+                pole.transform.parent = polesGroup.transform;
+                pole.transform.position = new Vector3(-2.8f, 2.0f, z);
+                pole.transform.localScale = new Vector3(0.18f, 2.0f, 0.18f);
+                pole.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+
+                // Direğin üst çapraz çubuğu
+                GameObject cross = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cross.name = "CrossArm";
+                cross.transform.parent = pole.transform;
+                cross.transform.localPosition = new Vector3(0, 0.85f, 0);
+                cross.transform.localScale = new Vector3(4f, 0.12f, 0.3f);
+                cross.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+            }
         }
 
         private static Material CreateOrGetMaterial(string path, Shader shader, Color color)
@@ -168,11 +225,6 @@ namespace IronCaravan.Editor
             {
                 mat = new Material(shader) { color = color };
                 AssetDatabase.CreateAsset(mat, path);
-            }
-            else
-            {
-                mat.color = color;
-                EditorUtility.SetDirty(mat);
             }
             return mat;
         }

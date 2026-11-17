@@ -2,21 +2,27 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    /// <summary>
-    /// Dairesel Dizi Tabanlı Kuyruk (Circular Buffer Queue) veri yapısı.
-    /// FIFO (İlk Giren İlk Çıkar) prensibiyle çalışır.
-    /// </summary>
+    /* =========================================================================
+       1. AŞAMA (SPRINT 1) - DAİRESEL DİZİ KUYRUĞU (RING QUEUE)
+       -------------------------------------------------------------------------
+       MANTIK: Ekmek fırını sırası gibidir.
+       KURAL:  İlk gelen ilk ekmeği alır ve çıkar (FIFO - First In First Out).
+       NEDEN DAİRESEL? Sıradan biri çıkınca arkadaki 1000 kişiyi kaydırmayız.
+                       Sadece baş işaretçisini (head) bir yana kaydırırız (O(1)).
+       NEREDE KULLANILACAK: Slayt 14 - İstasyonda yolcu sırası ve haydut dalgaları.
+       ========================================================================= */
     public sealed class RingQueue<T>
     {
-        private T[] _buffer;
-        private int _head;   // Sıranın başındaki elemanın indeksi
-        private int _tail;   // Yeni gelecek elemanın ekleneceği indeks
-        private int _count;  // Kuyrukta şu an kaç eleman olduğu
+        private T[] _buffer; // Kuyruktaki elemanların durduğu dizi
+        private int _head;   // Sıranın en başındaki (ekmeği ilk alacak) kişinin kutu numarası
+        private int _tail;   // Sıraya yeni katılacak kişinin duracağı boş kutu numarası
+        private int _count;  // Kuyrukta şu an toplam kaç kişi olduğu
 
         public int Count => _count;
         public int Capacity => _buffer.Length;
         public bool IsEmpty => _count == 0;
 
+        // [HOCA DEĞİŞTİR DERSE]: Başlangıç sırası kapasitesini buradan ayarla (varsayılan 16)
         public RingQueue(int capacity = 16)
         {
             if (capacity < 1)
@@ -28,34 +34,45 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // O(1) - Slayt 14: Kuyruğun sonuna yeni eleman ekler
+        /* ---------------------------------------------------------------------
+           ENQUEUE (Slayt 14): Sıranın en arkasına yeni birini ekler (O(1))
+           --------------------------------------------------------------------- */
         public void Enqueue(T item)
         {
-            // Eğer dizi tamamen dolduysa kapasiteyi 2 katına çıkar
+            // Kuyruk dolduysa kapasiteyi 2 katına çıkar
             if (_count == _buffer.Length)
             {
                 Grow();
             }
 
             _buffer[_tail] = item;
-            _tail = (_tail + 1) % _buffer.Length; // Dizi sonuna gelirse başa dön (wrap)
+
+            // [HOCA SORARSA]: "%" (mod alma) işareti ne işe yarar?
+            // CEVAP: Dizi sonuna gelince duvar saati gibi tekrar 0'a (başa) dönmesini sağlar (Dairesel hareket).
+            _tail = (_tail + 1) % _buffer.Length;
             _count++;
         }
 
-        // O(1) - Slayt 14: Kuyruğun başındaki elemanı alır ve sıradan çıkarır
+        /* ---------------------------------------------------------------------
+           DEQUEUE (Slayt 14): Sıranın başındakine ekmeği verir ve sıradan çıkarır (O(1))
+           --------------------------------------------------------------------- */
         public T Dequeue()
         {
             if (_count == 0)
                 throw new InvalidOperationException("Kuyruk boş, eleman çekilemez!");
 
             T item = _buffer[_head];
-            _buffer[_head] = default; // Bellek sızıntısını önlemek için boşalt
-            _head = (_head + 1) % _buffer.Length; // Baş işaretçisini bir ileri sar
+            _buffer[_head] = default; // Çıkan kişinin yerini temizle
+
+            // Baş işaretçisini bir adım ileri kaydır (Dairesel olarak)
+            _head = (_head + 1) % _buffer.Length;
             _count--;
             return item;
         }
 
-        // O(1) - Güvenli çıkarma: Boşsa hata vermez, false döner
+        /* ---------------------------------------------------------------------
+           TRYDEQUEUE: Güvenli çekme (Boşsa hata fırlatmaz, false döner)
+           --------------------------------------------------------------------- */
         public bool TryDequeue(out T item)
         {
             if (_count == 0)
@@ -68,7 +85,9 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // O(1) - Sıranın en önündekine bakar ama sıradan çıkarmaz
+        /* ---------------------------------------------------------------------
+           PEEK: Sıranın en önündekine sadece bakar, sıradan çıkarmaz
+           --------------------------------------------------------------------- */
         public T Peek()
         {
             if (_count == 0)
@@ -77,7 +96,9 @@ namespace IronCaravan.Collections
             return _buffer[_head];
         }
 
-        // Kuyruğu tamamen boşaltır
+        /* ---------------------------------------------------------------------
+           CLEAR: Kuyruğu tamamen boşaltır
+           --------------------------------------------------------------------- */
         public void Clear()
         {
             Array.Clear(_buffer, 0, _buffer.Length);
@@ -86,13 +107,15 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // Kapasite dolduğunda 2 katı büyüklükte yeni dizi açar ve sırayı düzene sokar
+        /* ---------------------------------------------------------------------
+           GROW: Kapasite dolduğunda 2 katı büyüklükte yeni dizi açar ve sırayı düzeltir
+           --------------------------------------------------------------------- */
         private void Grow()
         {
             int newCapacity = _buffer.Length * 2;
             T[] newBuffer = new T[newCapacity];
 
-            // Dairesel sırayı yeni diziye baştan sona düzgünce kopyala
+            // Dairesel döngüdeki kişileri yeni sıraya baştan sona düzgünce diz
             for (int i = 0; i < _count; i++)
             {
                 newBuffer[i] = _buffer[(_head + i) % _buffer.Length];
