@@ -2,7 +2,8 @@
     "name": "Game.Collections.Tests",
     "rootNamespace": "IronCaravan.Collections.Tests",
     "references": [
-        "Game.Collections"
+        "Game.Collections",
+        "Game.Simulation"
     ],
     "includePlatforms": [
         "Editor"

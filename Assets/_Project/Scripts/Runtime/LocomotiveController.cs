@@ -14,8 +14,8 @@ namespace IronCaravan.Runtime
        SLAYT REFERANSLARI:
          - Slayt 8: [SerializeField] private kullanımı ve Awake içinde referans alma.
          - Slayt 9: Update (Girdi) ve LateUpdate (Vagon/Kamera Çizimi).
-         - Slayt 11: Ağırlık arttıkça trenin yavaşlaması (Mass).
-         - Slayt 13: AddLast (E), InsertAfter (I), Remove (X/Z), Split (K), Concat (S).
+         - Slayt 11: Ağırlık arttıkça trenin yavaşlaması (Mass) ve Yolcu Kapasitesi (Capacity).
+         - Slayt 13: AddLast (1/2), InsertAfter (3), Remove (4/5), Split (Q), Concat (S).
        ========================================================================= */
     [RequireComponent(typeof(Rigidbody))]
     public sealed class LocomotiveController : MonoBehaviour
@@ -24,11 +24,14 @@ namespace IronCaravan.Runtime
         // [HOCA DEĞİŞTİR DERSE]: Lokomotifin taban hızını buradan değiştir (varsayılan 15 m/s)
         [SerializeField] private float baseSpeed = 15f;
         [SerializeField] private float currentDistance = 0f;
-        [SerializeField] private float wagonSpacing = 4.0f; // Vagonlar arası 4 metre
+        [SerializeField] private float wagonSpacing = 4.0f; // Vagonlar arası tam 4 metre
+        // [HOCA DEĞİŞTİR DERSE]: Her yolcu vagonunun koltuk kapasitesi (varsayılan 4)
+        [SerializeField] private int seatsPerPassengerWagon = 4;
 
         [Header("Vagon Prefab'ları (Slayt 8)")]
         [SerializeField] private GameObject cargoWagonPrefab;
         [SerializeField] private GameObject armoredWagonPrefab;
+        [SerializeField] private GameObject passengerWagonPrefab;
 
         [Header("Kamera Ayarları")]
         [SerializeField] private Camera mainCamera;
@@ -37,7 +40,6 @@ namespace IronCaravan.Runtime
         [Header("Önbelleğe Alınan Referanslar")]
         [SerializeField] private Rigidbody rb;
 
-        // Saf C# tren zinciri nesnemiz
         private TrainChain _trainChain;
 
         // 3D sahnede kervanla birlikte giden aktif vagonlar
@@ -47,16 +49,42 @@ namespace IronCaravan.Runtime
         private DoublyLinkedList<WagonState> _detachedChain = null;
         private readonly List<(DLNode<WagonState> Node, WagonView View)> _detachedWagons = new();
 
-        private string _statusMessage = "Kervan hazır. W/S ile rayda sürün.";
+        private string _statusMessage = "Kervan hazır.";
         private float _verticalInput;
+
+        // Okunaklı koyu arayüz stilleri (Bir kez oluşturulur - Zero-GC)
+        private Texture2D _panelBg;
+        private GUIStyle _boxStyle;
+        private GUIStyle _headerStyle;
+        private GUIStyle _textStyle;
 
         public float CurrentDistance => currentDistance;
         public int WagonCount => _trainChain != null ? _trainChain.WagonCount : 1;
         public bool IsCaravanSplit => _detachedChain != null && _detachedChain.Count > 0;
 
         /* ---------------------------------------------------------------------
+           YOLCU KAPASİTESİ (Slayt 11):
+           Bağlı her Yolcu Vagonu (+4 koltuk) kapasite sağlar.
+           --------------------------------------------------------------------- */
+        public int PassengerCapacity
+        {
+            get
+            {
+                int totalSeats = 0;
+                for (int i = 0; i < _activeWagons.Count; i++)
+                {
+                    if (_activeWagons[i].Node.Value.Name.Contains("Yolcu"))
+                    {
+                        totalSeats += seatsPerPassengerWagon;
+                    }
+                }
+                return totalSeats;
+            }
+        }
+
+        /* ---------------------------------------------------------------------
            DİNAMİK HIZ HESAPLAMASI (Slayt 11 Mantığı):
-           - Kargo vagonu: Her biri hızı 1 düşürür (-1)
+           - Kargo / Yolcu vagonu: Her biri hızı 1 düşürür (-1)
            - Zırhlı vagon: Çelik zırhı ağır olduğu için hızı 2 düşürür (-2)
            --------------------------------------------------------------------- */
         public float EffectiveSpeed
@@ -67,22 +95,30 @@ namespace IronCaravan.Runtime
                 for (int i = 0; i < _activeWagons.Count; i++)
                 {
                     if (_activeWagons[i].Node.Value.Name.Contains("Zırhlı"))
-                        totalWeightDrag += 2f; // Zırhlı vagon 2 yavaşlatır
+                        totalWeightDrag += 2f;
                     else
-                        totalWeightDrag += 1f; // Kargo vagonu 1 yavaşlatır
+                        totalWeightDrag += 1f;
                 }
-                return Mathf.Max(5f, baseSpeed - totalWeightDrag); // Minimum 5'e kadar düşebilir
+                return Mathf.Max(5f, baseSpeed - totalWeightDrag);
             }
         }
 
         private void Awake()
         {
-            // Slayt 8 kuralı: Referansı Update içinde arama, Awake'te bir kez sakla
             if (rb == null) rb = GetComponent<Rigidbody>();
             if (rb != null) rb.isKinematic = true;
             if (mainCamera == null) mainCamera = Camera.main;
 
             _trainChain = new TrainChain(wagonSpacing);
+
+            _panelBg = new Texture2D(1, 1);
+            _panelBg.SetPixel(0, 0, new Color(0.08f, 0.10f, 0.14f, 0.88f));
+            _panelBg.Apply();
+        }
+
+        private void OnDestroy()
+        {
+            if (_panelBg != null) Destroy(_panelBg);
         }
 
         private void Update()
@@ -92,44 +128,30 @@ namespace IronCaravan.Runtime
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                // W / S: İleri / Geri sürüş
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed)
                     _verticalInput = 1f;
                 else if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed)
                     _verticalInput = -1f;
 
-                // E: Sona Kargo Vagonu Ekle (Slayt 13: AddLast)
-                if (keyboard.eKey.wasPressedThisFrame)
-                {
+                if (keyboard.digit1Key.wasPressedThisFrame)
                     AttachWagonVisual(cargoWagonPrefab, "Kargo Vagonu");
-                }
 
-                // I: Ortaya Zırhlı Vagon Sok (Slayt 13: InsertAfter)
-                if (keyboard.iKey.wasPressedThisFrame)
-                {
+                if (keyboard.digit2Key.wasPressedThisFrame)
+                    AttachWagonVisual(passengerWagonPrefab, "Yolcu Vagonu");
+
+                if (keyboard.digit3Key.wasPressedThisFrame)
                     InsertArmoredWagonInMiddleVisual();
-                }
 
-                // X: Kuyruktaki Son Vagonu Sil (Slayt 13: Remove Tail)
-                if (keyboard.xKey.wasPressedThisFrame)
-                {
+                if (keyboard.digit4Key.wasPressedThisFrame)
                     RemoveLastWagonVisual();
-                }
 
-                // Z: Aradaki Zırhlı Vagonu Söküp Çıkar (Slayt 13: Remove Mid-Chain)
-                if (keyboard.zKey.wasPressedThisFrame)
-                {
+                if (keyboard.digit5Key.wasPressedThisFrame)
                     RemoveArmoredWagonFromMiddleVisual();
-                }
 
-                // K: Haydut Saldırısı - Treni İkiye Böl (Slayt 13: SplitAfter)
-                if (keyboard.kKey.wasPressedThisFrame)
-                {
+                if (keyboard.qKey.wasPressedThisFrame)
                     SplitCaravanVisual();
-                }
             }
 
-            // Trenin ray üzerindeki mesafesini hesapla
             if (_verticalInput != 0f)
             {
                 currentDistance += _verticalInput * EffectiveSpeed * Time.deltaTime;
@@ -138,12 +160,8 @@ namespace IronCaravan.Runtime
 
         private void LateUpdate()
         {
-            // Slayt 9 kuralı: Vagon ve kamera çizimleri LateUpdate içinde yapılır
-
-            // 1. Lokomotifi ray hattında (Z ekseni) ilerlet
             transform.position = new Vector3(0f, 0.5f, currentDistance);
 
-            // 2. Vagonların mesafelerini önlerindeki vagona göre güncelle
             if (_trainChain != null)
             {
                 _trainChain.UpdateDistances(currentDistance);
@@ -158,10 +176,8 @@ namespace IronCaravan.Runtime
                 }
             }
 
-            // 3. Geri geri yanaşınca kopan vagonlara kenetlen (Concat)
             CheckRecoupleCondition();
 
-            // 4. Geniş açılı kamerayı tüm kervanı ortalayacak şekilde kaydır
             if (mainCamera != null)
             {
                 float caravanCenterZ = currentDistance - (_activeWagons.Count * wagonSpacing * 0.35f);
@@ -170,7 +186,6 @@ namespace IronCaravan.Runtime
             }
         }
 
-        // Slayt 13: Sona kargo vagonu takar (AddLast)
         private void AttachWagonVisual(GameObject prefabToSpawn, string name)
         {
             var node = _trainChain.AttachWagon(name);
@@ -178,10 +193,9 @@ namespace IronCaravan.Runtime
 
             _activeWagons.Add((node, view));
             SyncHierarchyOrder();
-            _statusMessage = $"Kargo vagonu takıldı (-1 Hız). Yeni Hız: {EffectiveSpeed:F0} m/s";
+            _statusMessage = $"{name} takıldı (-1 Hız).";
         }
 
-        // Slayt 13: Kargo vagonlarının TAM ORTASINA zırhlı vagon sokar (InsertAfter)
         private void InsertArmoredWagonInMiddleVisual()
         {
             var (node, insertIdx) = _trainChain.InsertArmoredInMiddle("Zırhlı Vagon");
@@ -195,32 +209,30 @@ namespace IronCaravan.Runtime
                 _activeWagons.Add((node, view));
 
             SyncHierarchyOrder();
-            _statusMessage = $"Araya Zırhlı Vagon sokuldu (-2 Hız). Yeni Hız: {EffectiveSpeed:F0} m/s";
+            _statusMessage = "Ortaya Zırhlı Vagon sokuldu (-2 Hız).";
         }
 
-        // Slayt 13: Kuyruktaki son vagonu siler (Remove Tail)
         private void RemoveLastWagonVisual()
         {
             if (_activeWagons.Count == 0)
             {
-                _statusMessage = "Silinecek vagon yok, sadece lokomotif var.";
+                _statusMessage = "Silinecek vagon yok.";
                 return;
             }
 
             int lastIdx = _activeWagons.Count - 1;
             var lastItem = _activeWagons[lastIdx];
+            string removedName = lastItem.Node.Value.Name;
 
-            bool removed = _trainChain.RemoveWagon(lastItem.Node);
-            if (removed)
+            if (_trainChain.RemoveWagon(lastItem.Node))
             {
                 if (lastItem.View != null) Destroy(lastItem.View.gameObject);
                 _activeWagons.RemoveAt(lastIdx);
                 SyncHierarchyOrder();
-                _statusMessage = $"Son vagon silindi (+1 Hız). Yeni Hız: {EffectiveSpeed:F0} m/s";
+                _statusMessage = $"{removedName} silindi.";
             }
         }
 
-        // Slayt 13: Zincirin ortasındaki Zırhlı Vagonu aradan söküp çıkarır (Remove Mid-Chain)
         private void RemoveArmoredWagonFromMiddleVisual()
         {
             int armoredIndex = -1;
@@ -235,40 +247,37 @@ namespace IronCaravan.Runtime
 
             if (armoredIndex == -1)
             {
-                _statusMessage = "Arada sökülecek Zırhlı Vagon bulunamadı.";
+                _statusMessage = "Arada Zırhlı Vagon yok.";
                 return;
             }
 
             var item = _activeWagons[armoredIndex];
-            bool removed = _trainChain.RemoveWagon(item.Node);
-            if (removed)
+            if (_trainChain.RemoveWagon(item.Node))
             {
                 if (item.View != null) Destroy(item.View.gameObject);
                 _activeWagons.RemoveAt(armoredIndex);
                 SyncHierarchyOrder();
-                _statusMessage = $"Aradaki Zırhlı Vagon söküldü (+2 Hız)! Yeni Hız: {EffectiveSpeed:F0} m/s";
+                _statusMessage = "Aradaki Zırhlı Vagon söküldü (+2 Hız).";
             }
         }
 
-        // Slayt 13: Haydut saldırısında treni ikiye böler (SplitAfter)
         private void SplitCaravanVisual()
         {
             if (IsCaravanSplit)
             {
-                _statusMessage = "Zaten rayda bekleyen kopmuş vagonlar var! S ile geri gelip bağlanın.";
+                _statusMessage = "Rayda kopan vagonlar var! [S] ile geri yanaşın.";
                 return;
             }
 
             if (_activeWagons.Count == 0)
             {
-                _statusMessage = "Kopacak vagon yok, sadece lokomotif var.";
+                _statusMessage = "Kopacak vagon yok.";
                 return;
             }
 
             _detachedChain = _trainChain.SplitCaravan();
             if (_detachedChain == null || _detachedChain.IsEmpty) return;
 
-            // Kopan vagonları aktif kervandan çıkarıp rayda sabit bırak
             int remainingActiveCount = _trainChain.WagonCount - 1;
             while (_activeWagons.Count > remainingActiveCount)
             {
@@ -278,10 +287,9 @@ namespace IronCaravan.Runtime
                 _detachedWagons.Insert(0, detachedItem);
             }
 
-            _statusMessage = $"⚠️ HAYDUTLAR KANCAYI KESTİ! Tren hafifledi, hız {EffectiveSpeed:F0} m/s'ye fırladı!";
+            _statusMessage = $"⚠️ Kanca kesildi! Hız {EffectiveSpeed:F0} m/s oldu. [S] ile geri dönün!";
         }
 
-        // Slayt 13: Geri geri yanaşınca kopan vagonlara tekrar bağlanır (Concat)
         private void CheckRecoupleCondition()
         {
             if (!IsCaravanSplit) return;
@@ -289,7 +297,6 @@ namespace IronCaravan.Runtime
             float activeRearDistance = _trainChain.Chain.Tail.Value.Distance;
             float detachedFrontDistance = _detachedChain.Head.Value.Distance;
 
-            // Geri gelip temas edince kenetle
             if (activeRearDistance <= detachedFrontDistance + 0.3f && activeRearDistance >= detachedFrontDistance - (wagonSpacing * 1.5f))
             {
                 _trainChain.Recouple(_detachedChain);
@@ -299,7 +306,7 @@ namespace IronCaravan.Runtime
                 _detachedWagons.Clear();
 
                 SyncHierarchyOrder();
-                _statusMessage = $"🎉 Vagonlar tekrar kenetlendi (Concat)! Yeni Hız: {EffectiveSpeed:F0} m/s";
+                _statusMessage = "🎉 Vagonlar tekrar kenetlendi!";
             }
         }
 
@@ -323,22 +330,53 @@ namespace IronCaravan.Runtime
             }
         }
 
+        private void EnsureStyles()
+        {
+            if (_boxStyle != null) return;
+
+            _boxStyle = new GUIStyle(GUI.skin.box);
+            _boxStyle.normal.background = _panelBg;
+
+            _headerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                fontStyle = FontStyle.Bold,
+                richText = true
+            };
+            _headerStyle.normal.textColor = new Color(1f, 0.85f, 0.4f);
+
+            _textStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                richText = true,
+                wordWrap = true
+            };
+            _textStyle.normal.textColor = Color.white;
+        }
+
         private void OnGUI()
         {
-            GUI.Box(new Rect(15, 15, 375, 270), "🚂 IRON CARAVAN (SLAYT 13: VAGON ZİNCİRİ)");
+            EnsureStyles();
 
-            GUI.Label(new Rect(25, 40, 355, 22), $"<b>Konum:</b> {currentDistance:F1} m  |  <b>Tren Hızı:</b> {EffectiveSpeed:F0} m/s");
-            GUI.Label(new Rect(25, 62, 355, 22), $"<b>Bağlı Vagon:</b> {WagonCount} adet  " + (IsCaravanSplit ? "<color=red><b>(RAYDA KOPAN VAR!)</b></color>" : ""));
+            float x = 15f;
+            float y = 72f;
+            float w = 345f;
+            float h = 285f;
 
-            GUI.Label(new Rect(25, 88, 355, 35), $"<b>Durum:</b> {_statusMessage}");
+            GUI.Box(new Rect(x, y, w, h), GUIContent.none, _boxStyle);
 
-            GUI.Label(new Rect(25, 130, 355, 20), "<b>[W / S]:</b> İleri / Geri Sür");
-            GUI.Label(new Rect(25, 150, 355, 20), "<b>[E]:</b> Sona Kargo Ekle (-1 Hız)");
-            GUI.Label(new Rect(25, 170, 355, 20), "<b>[I]:</b> Kargoların TAM ORTASINA Zırhlı Sok (-2 Hız)");
-            GUI.Label(new Rect(25, 190, 355, 20), "<b>[X]:</b> Kuyruktaki Son Vagonu Sil (+1 Hız)");
-            GUI.Label(new Rect(25, 210, 355, 20), "<b>[Z]:</b> Aradaki Zırhlı Vagonu Sök (+2 Hız)");
-            GUI.Label(new Rect(25, 230, 355, 20), "<b>[K]:</b> Haydut Saldırısı: Treni Böl (SplitAfter)");
-            GUI.Label(new Rect(25, 250, 355, 20), "<b>[S]:</b> Geri Yanaşıp Tekrar Kenetlen (Concat)");
+            GUI.Label(new Rect(x + 14, y + 10, w - 28, 24), "🚂 TREN VE VAGONLAR", _headerStyle);
+            GUI.Label(new Rect(x + 14, y + 38, w - 28, 22), $"<b>Konum:</b> {currentDistance:F0} m   |   <b>Hız:</b> {EffectiveSpeed:F0} m/s", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 60, w - 28, 22), $"<b>Vagon:</b> {WagonCount}   |   <b>Koltuk:</b> {PassengerCapacity}" + (IsCaravanSplit ? "  <color=#ff6666><b>(KOPAN VAR!)</b></color>" : ""), _textStyle);
+            GUI.Label(new Rect(x + 14, y + 84, w - 28, 34), $"<color=#aaddff>{_statusMessage}</color>", _textStyle);
+
+            GUI.Label(new Rect(x + 14, y + 124, w - 28, 20), "<b>[W / S]</b>  İleri / Geri Sür (Geri Kenetlen)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 146, w - 28, 20), "<b>[1]</b>  Kargo Vagonu Ekle (-1 Hız)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 168, w - 28, 20), "<b>[2]</b>  Yolcu Vagonu Ekle (+4 Koltuk, -1 Hız)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 190, w - 28, 20), "<b>[3]</b>  Ortaya Zırhlı Vagon Sok (-2 Hız)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 212, w - 28, 20), "<b>[4]</b>  Sondaki Vagonu Sil (Kargo / Yolcu)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 234, w - 28, 20), "<b>[5]</b>  Aradaki Zırhlı Vagonu Sök (+2 Hız)", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 256, w - 28, 20), "<b>[Q]</b>  Haydut Saldırısı: Treni İkiye Böl", _textStyle);
         }
     }
 }

@@ -82,6 +82,170 @@ namespace IronCaravan.Editor
             Debug.Log("<color=green><b>[Iron Caravan]</b> 2. Aşama (Geniş Kamera & Vagon Zinciri) Başarıyla Güncellendi!</color>");
         }
 
+        [MenuItem("Tools/Iron Caravan/Setup Sprint 3 Scene (Station, Platform & Telegraph)")]
+        public static void SetupSprint3Scene()
+        {
+            string matFolder = "Assets/_Project/Art/Materials";
+            string prefabFolder = "Assets/_Project/Prefabs";
+            string dataFolder = "Assets/_Project/Data";
+            if (!Directory.Exists(matFolder)) Directory.CreateDirectory(matFolder);
+            if (!Directory.Exists(prefabFolder)) Directory.CreateDirectory(prefabFolder);
+            if (!Directory.Exists(dataFolder)) Directory.CreateDirectory(dataFolder);
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            Material matStone = CreateOrGetMaterial(matFolder + "/Mat_Station_Stone.mat", shader, new Color(0.62f, 0.58f, 0.52f));
+            Material matWood = CreateOrGetMaterial(matFolder + "/Mat_Wood_Tie.mat", shader, new Color(0.35f, 0.22f, 0.14f));
+            Material matRoof = CreateOrGetMaterial(matFolder + "/Mat_Station_Roof.mat", shader, new Color(0.55f, 0.22f, 0.16f));
+            Material matPassenger = CreateOrGetMaterial(matFolder + "/Mat_Passenger_Coat.mat", shader, new Color(0.18f, 0.35f, 0.65f));
+            Material matSkin = CreateOrGetMaterial(matFolder + "/Mat_Passenger_Head.mat", shader, new Color(0.92f, 0.78f, 0.65f));
+            Material matPassengerWagon = CreateOrGetMaterial(matFolder + "/Mat_Wagon_Passenger_Green.mat", shader, new Color(0.18f, 0.52f, 0.30f));
+            Material matWindow = CreateOrGetMaterial(matFolder + "/Mat_Wagon_Window.mat", shader, new Color(0.95f, 0.88f, 0.55f));
+            Material matBlack = CreateOrGetMaterial(matFolder + "/Mat_Locomotive_Black.mat", shader, new Color(0.12f, 0.12f, 0.14f));
+            Material matSteel = CreateOrGetMaterial(matFolder + "/Mat_Rail_Steel.mat", shader, new Color(0.7f, 0.72f, 0.75f));
+
+            AssetDatabase.SaveAssets();
+
+            // 1. Yeşil Yolcu Vagonu Prefab'ı + ScriptableObject (Slayt 8 & 11)
+            GameObject passWagonTemp = CreatePassengerWagonModel("Wagon_Passenger", matPassengerWagon, matBlack, matSteel, matWindow);
+            GameObject savedPassWagonPrefab = PrefabUtility.SaveAsPrefabAsset(passWagonTemp, prefabFolder + "/Wagon_Passenger.prefab");
+            Object.DestroyImmediate(passWagonTemp);
+
+            CreateWagonDefinitionAsset(dataFolder + "/SO_Wagon_Passenger.asset", "Yolcu Vagonu", WagonKind.Passenger, 12f, 4, savedPassWagonPrefab);
+
+            // Lokomotife Yolcu Vagonu prefab'ını bağla
+            LocomotiveController loco = Object.FindFirstObjectByType<LocomotiveController>();
+            if (loco != null)
+            {
+                SerializedObject locoSO = new SerializedObject(loco);
+                locoSO.FindProperty("passengerWagonPrefab").objectReferenceValue = savedPassWagonPrefab;
+                locoSO.FindProperty("seatsPerPassengerWagon").intValue = 4;
+                locoSO.ApplyModifiedProperties();
+            }
+
+            // 2. Basit Low-Poly Yolcu Prefab'ı oluştur
+            GameObject passengerTemp = CreatePassengerModel("Passenger_Base", matPassenger, matSkin);
+            string passengerPrefabPath = prefabFolder + "/Passenger_Base.prefab";
+            GameObject savedPassengerPrefab = PrefabUtility.SaveAsPrefabAsset(passengerTemp, passengerPrefabPath);
+            Object.DestroyImmediate(passengerTemp);
+
+            // 3. Slayt 7 & 11: StationDefinition ScriptableObject oluştur
+            string stationAssetPath = dataFolder + "/SO_Station_Bozkir.asset";
+            StationDefinition stationDef = AssetDatabase.LoadAssetAtPath<StationDefinition>(stationAssetPath);
+            if (stationDef == null)
+            {
+                stationDef = ScriptableObject.CreateInstance<StationDefinition>();
+                AssetDatabase.CreateAsset(stationDef, stationAssetPath);
+            }
+
+            SerializedObject stationSO = new SerializedObject(stationDef);
+            stationSO.FindProperty("stationName").stringValue = "Bozkır İstasyonu";
+            stationSO.FindProperty("platformDistance").floatValue = 20f;
+            stationSO.FindProperty("stopRadius").floatValue = 6f;
+            stationSO.FindProperty("passengerPatience").floatValue = 20f;
+            stationSO.FindProperty("passengerPrefab").objectReferenceValue = savedPassengerPrefab;
+            stationSO.ApplyModifiedProperties();
+            EditorUtility.SetDirty(stationDef);
+            AssetDatabase.SaveAssets();
+
+            // 4. İstasyonu RAYIN SOL TARAFINA (X = -3.4) kur -> Kameraya %100 açık!
+            GameObject existingStation = GameObject.Find("Station_Bozkir");
+            if (existingStation != null) Object.DestroyImmediate(existingStation);
+
+            GameObject stationRoot = new GameObject("Station_Bozkir");
+            stationRoot.transform.position = new Vector3(-3.4f, 0f, 20f);
+
+            // Açık Taş Peron Platformu (Ön kenarı tamamen açık, yolcular net görünür!)
+            GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deck.name = "PlatformDeck";
+            deck.transform.parent = stationRoot.transform;
+            deck.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            deck.transform.localScale = new Vector3(3.6f, 0.5f, 12f);
+            deck.GetComponent<MeshRenderer>().sharedMaterial = matStone;
+
+            // Arka Tarafta Ahşap Çatı Direkleri (Yolcuların önünü kapatmaz!)
+            float[] zPillars = { -4.8f, 0f, 4.8f };
+            foreach (float pz in zPillars)
+            {
+                GameObject pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                pillar.name = "Pillar";
+                pillar.transform.parent = stationRoot.transform;
+                pillar.transform.localPosition = new Vector3(-1.3f, 1.75f, pz);
+                pillar.transform.localScale = new Vector3(0.25f, 2.5f, 0.25f);
+                pillar.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+            }
+
+            // Arka Sundurma Çatısı (Sadece peronun arkasını örter, ön kenar kameraya açık)
+            GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            roof.name = "CanopyRoof";
+            roof.transform.parent = stationRoot.transform;
+            roof.transform.localPosition = new Vector3(-1.2f, 3.0f, 0f);
+            roof.transform.localScale = new Vector3(1.8f, 0.22f, 12.4f);
+            roof.GetComponent<MeshRenderer>().sharedMaterial = matRoof;
+
+            // İstasyon Tabelası
+            GameObject sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sign.name = "StationSign";
+            sign.transform.parent = stationRoot.transform;
+            sign.transform.localPosition = new Vector3(-0.35f, 2.55f, 0f);
+            sign.transform.localScale = new Vector3(0.12f, 0.55f, 3.6f);
+            sign.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+
+            // 5. StationController bileşenini ekle ve bağlantıları kur
+            StationController controller = stationRoot.AddComponent<StationController>();
+
+            SerializedObject ctrlSO = new SerializedObject(controller);
+            ctrlSO.FindProperty("stationDefinition").objectReferenceValue = stationDef;
+            ctrlSO.FindProperty("locomotive").objectReferenceValue = loco;
+            ctrlSO.FindProperty("platformX").floatValue = -2.2f;
+            ctrlSO.FindProperty("passengerSpacing").floatValue = 1.2f;
+            ctrlSO.ApplyModifiedProperties();
+
+            PrefabUtility.SaveAsPrefabAsset(stationRoot, prefabFolder + "/Station_Bozkir.prefab");
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
+                UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene()
+            );
+
+            Debug.Log("<color=green><b>[Iron Caravan]</b> 3. Aşama (Sol Açık Peron, Yolcu Vagonu, Sabır Sayacı & Telgraf Defteri) Kuruldu!</color>");
+        }
+
+        private static GameObject CreatePassengerWagonModel(string name, Material bodyMat, Material frameMat, Material wheelMat, Material windowMat)
+        {
+            GameObject wagon = CreateWagonModel(name, bodyMat, frameMat, wheelMat, isArmored: false);
+
+            // Yan pencereler (Yolcu vagonu olduğu ilk bakışta belli olsun)
+            GameObject windows = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            windows.name = "Windows";
+            windows.transform.parent = wagon.transform;
+            windows.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            windows.transform.localScale = new Vector3(1.26f, 0.35f, 2.5f);
+            windows.GetComponent<MeshRenderer>().sharedMaterial = windowMat;
+
+            return wagon;
+        }
+
+        private static GameObject CreatePassengerModel(string name, Material coatMat, Material headMat)
+        {
+            GameObject passenger = new GameObject(name);
+
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            body.name = "Body";
+            body.transform.parent = passenger.transform;
+            body.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+            body.transform.localScale = new Vector3(0.45f, 0.45f, 0.45f);
+            body.GetComponent<MeshRenderer>().sharedMaterial = coatMat;
+
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Head";
+            head.transform.parent = passenger.transform;
+            head.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            head.transform.localScale = new Vector3(0.38f, 0.38f, 0.38f);
+            head.GetComponent<MeshRenderer>().sharedMaterial = headMat;
+
+            return passenger;
+        }
+
         private static GameObject CreateWagonModel(string name, Material bodyMat, Material frameMat, Material wheelMat, bool isArmored)
         {
             GameObject wagon = new GameObject(name);
