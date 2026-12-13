@@ -6,9 +6,9 @@
 
 ## 1. High Concept
 
-**Iron Caravan**, 1887 yılında büyük bir deprem sonrası birbirinden kopmuş bozkır şehirlerini bir buharlı trenle birbirine bağladığın 3D izometrik bir tren oyunudur. Oyuncu vagon zincirini yönetir, istasyonlarda yolcu ve yük alır, yolda haydutlara karşı kervanını korur ve pazarda ticaret yaparak büyür.
+**Iron Caravan**, 1887 yılında büyük bir deprem sonrası birbirinden kopmuş bozkır şehirlerini bir buharlı trenle birbirine bağladığın 3D izometrik bir tren oyunudur. Oyuncu vagon zincirini yönetir, istasyonlarda yolcu ve yük alır, yolda haydutlara karşı kervanını korur, kanyonlara ray döşer ve pazarda ticaret yaparak büyür.
 
-> Oyunun her mekaniği, bizim sıfırdan yazdığımız bir veri yapısıyla çalışır (vagon zinciri = Doubly Linked List, peron ve telgraf sırası = RingQueue, nesne havuzu & geri alma = ArrayStack ...).
+> Oyunun her mekaniği, bizim sıfırdan yazdığımız bir veri yapısıyla çalışır (vagon zinciri = Doubly Linked List, peron & telgraf & BFS = RingQueue, nesne havuzu & geri alma & menü yığını = ArrayStack ...).
 
 ---
 
@@ -23,13 +23,13 @@
 | **İstasyon** | Peronda sıradaki yolcular trene biner, telgraf haberleri akar, yeni vagon alınır. | `RingQueue` (`PlatformQueue`, `TelegraphFeed`), `ObjectPool` (`ArrayStack`) |
 | **Yolculuk** | Tren rayda ilerler. Haydutlar kancayı keser, tren ikiye bölünür, oyuncu geri gelip vagonları kurtarır. | `DoublyLinkedList` (`SplitAfter`, `Concat`) |
 | **Pazar** | Taşınan yük satılır, ürünler fiyata/ağırlığa göre sıralanır. | Insertion / Merge / Quick Sort |
-| **Geliştirme** | Kazanılan parayla yeni ray döşenir, hatalı hamle Ctrl+Z ile geri alınır. | `ArrayStack` + Command Pattern |
+| **Geliştirme** | Kanyona ray döşenip yeni şehir bağlanır, hatalı hamle Ctrl+Z ile geri alınır. | `ArrayStack` + `IEditorCommand` (`TrackEditHistory`, `UIScreenStack`) |
 
 ---
 
 ## 3. MVP (Kontroller ve Temel Mekanik)
 
-### Şu an çalışan mekanikler (Sprint 1 + Sprint 2 + Sprint 3)
+### Şu an çalışan mekanikler (Sprint 1 + Sprint 2 + Sprint 3 + Sprint 4)
 
 | Tuş | Ne yapar? | Kod tarafı |
 | :--- | :--- | :--- |
@@ -44,22 +44,21 @@
 | **E** | İstasyon peronuna yeni yolcu gelir | `PlatformQueue.JoinPlatform` + `ObjectPool.Get` |
 | **F** | İstasyondayken sıradaki yolcu trene biner | `PlatformQueue.TryBoardNext` + `ObjectPool.Release` |
 | **A / D** | Otomatik gelen telgraf geçmişinde önceki / sonraki gezer | `TelegraphFeed` (`RingQueue` + C# `event`) |
+| **Tab** | Ana Menü ve Kanyon Ray Editörünü açar / kapatır | `UIScreenStack` (`ArrayStack`) |
+| **Esc / Backspace** | Menüde her zaman bir önceki ekrana döner | `UIScreenStack.Back` |
+| **Space** *(Editörde)* | Kanyon karesine ray döşer / kaldırır | `SetTrackCommand` (`IEditorCommand`) |
+| **Ctrl+Z / Ctrl+Y** *(Editörde)* | Ray hamlesini Geri Al / İleri Al | `TrackEditHistory` (`_undo` / `_redo`) |
 
 **Temel kurallar:**
-- Lokomotif tek başına **15 m/s** hızla gider.
-- Her kargo ve yolcu vagonu hızı **1** düşürür, zırhlı vagon **2** düşürür (en düşük hız 5 m/s).
+- Lokomotif tek başına **15 m/s** hızla gider; Kargo/Yolcu vagonu **-1**, Zırhlı vagon **-2** hız düşürür (min 5 m/s).
 - Vagonlar arası mesafe **4 metre**; her vagon önündeki vagonu takip eder.
-- Her Yolcu Vagonu **4 koltuk** kapasitesi açar; koltuk yoksa veya dolduysa yeni yolcu binemez.
-- Peronda **20 saniye** bekleyen yolcunun sabrı biter; `IsCancelled = true` bayrağı alır ve binişte otomatik atlanır.
+- Her Yolcu Vagonu **4 koltuk** kapasitesi açar; peronda **20 saniye** bekleyen yolcu `IsCancelled = true` bayrağı alır ve atlanır.
 - Yolcu 3D modelleri yok edilmez (`Destroy` yok); `ArrayStack` tabanlı `ObjectPool` havuzunda tekrar kullanılır.
-- Telgraf aboneliği `OnEnable` içinde açılır, `OnDisable` içinde kapatılır.
+- 60m–100m arasında 3D Kanyon Geçidi vardır; Kanyon Ray Editöründe kesintisiz ray tamamlandığında (`RingQueue` BFS) 3D Demir Köprü kurulur ve **Kanyon Şehrine (110m)** ulaşılır.
 
-### MVP'yi tamamlamak için kalanlar (Sprint 4–6)
-- Ray döşeme modu ve Ctrl+Z / Ctrl+Y (Stack + Command — Sprint 4)
-- Pazar ekranı, altın ekonomisi ve sıralama algoritmaları (Sprint 5)
-- Zaman Pusulası: son 10 saniyeyi geri sarma (Ring Buffer — Sprint 6)
-- VIP yolcular ve zamanlanmış olaylar (Min-Heap — Sprint 6)
-- Şehirler arası rota bulma (BFS + Dijkstra — Sprint 6)
+### MVP'yi tamamlamak için kalanlar (Sprint 5–6)
+- Pazar ekranı, altın ekonomisi ve 4 sıralama algoritması (Sprint 5)
+- Zaman Pusulası (son 10 sn geri sarma — Ring Buffer), VIP yolcular (Min-Heap), rota bulma (BFS + Dijkstra) ve haydut saldırıları (Sprint 6)
 
 ---
 
@@ -85,7 +84,7 @@
 - 1887 bozkırı: toprak, kahverengi ve bej tonlar.
 - Lokomotif "Black Devotion": siyah gövde, turuncu kabin.
 - Kargo vagonu: petrol mavisi · Yolcu vagonu: yeşil (sarı pencereli) · Zırhlı vagon: koyu demir grisi.
-- Ahşap traversler, çelik raylar, yol kenarında telgraf direkleri, taş peronlu Bozkır İstasyonu.
+- Bozkır İstasyonu (20m), Kanyon Geçidi & Demir Köprü (60m–100m) ve Kanyon Şehri (110m).
 
 **İşitsel (planlanan):**
 - Buhar düdüğü, tekerlek tıkırtısı, kanca kenetlenme sesi.

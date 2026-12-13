@@ -28,6 +28,11 @@ namespace IronCaravan.Runtime
         // [HOCA DEĞİŞTİR DERSE]: Her yolcu vagonunun koltuk kapasitesi (varsayılan 4)
         [SerializeField] private int seatsPerPassengerWagon = 4;
 
+        [Header("Ray ve Kanyon Sınırları (Tam Sayı)")]
+        [SerializeField] private float minDistance = -10f;
+        [SerializeField] private float canyonStopDistance = 56f; // Köprü yoksa tren burada durur
+        [SerializeField] private float maxDistance = 120f;       // Hedef şehir son tamponu
+
         [Header("Vagon Prefab'ları (Slayt 8)")]
         [SerializeField] private GameObject cargoWagonPrefab;
         [SerializeField] private GameObject armoredWagonPrefab;
@@ -123,6 +128,9 @@ namespace IronCaravan.Runtime
 
         private void Update()
         {
+            // Menü veya Kanyon Ray Editörü açıkken tren tuşlarını durdur
+            if (TrackEditorController.IsMenuOpen) return;
+
             // Slayt 9 kuralı: Klavye girdisi Update içinde okunur
             _verticalInput = 0f;
             var keyboard = Keyboard.current;
@@ -155,6 +163,26 @@ namespace IronCaravan.Runtime
             if (_verticalInput != 0f)
             {
                 currentDistance += _verticalInput * EffectiveSpeed * Time.deltaTime;
+
+                // Kanyon köprüsü kurulmadıysa 56. metrede (uçurum kenarında) dur
+                float currentMax = TrackEditorController.IsCanyonBridgeBuilt ? maxDistance : canyonStopDistance;
+
+                if (currentDistance > currentMax)
+                {
+                    currentDistance = currentMax;
+                    if (!TrackEditorController.IsCanyonBridgeBuilt)
+                    {
+                        _statusMessage = "⚠️ Kanyon geçidi yıkık! [Tab] → [1] ile ray döşeyip köprüyü kurun!";
+                    }
+                    else
+                    {
+                        _statusMessage = "🏛️ Kanyon Şehrine ulaştınız! Hat sonu.";
+                    }
+                }
+                else if (currentDistance < minDistance)
+                {
+                    currentDistance = minDistance;
+                }
             }
         }
 
@@ -361,7 +389,7 @@ namespace IronCaravan.Runtime
             float x = 15f;
             float y = 72f;
             float w = 345f;
-            float h = 285f;
+            float h = 305f;
 
             GUI.Box(new Rect(x, y, w, h), GUIContent.none, _boxStyle);
 
@@ -377,6 +405,7 @@ namespace IronCaravan.Runtime
             GUI.Label(new Rect(x + 14, y + 212, w - 28, 20), "<b>[4]</b>  Sondaki Vagonu Sil (Kargo / Yolcu)", _textStyle);
             GUI.Label(new Rect(x + 14, y + 234, w - 28, 20), "<b>[5]</b>  Aradaki Zırhlı Vagonu Sök (+2 Hız)", _textStyle);
             GUI.Label(new Rect(x + 14, y + 256, w - 28, 20), "<b>[Q]</b>  Haydut Saldırısı: Treni İkiye Böl", _textStyle);
+            GUI.Label(new Rect(x + 14, y + 278, w - 28, 20), "<b>[Tab]</b>  <color=#ffdd66>Menü & Kanyon Ray Editörü</color>", _textStyle);
         }
     }
 }

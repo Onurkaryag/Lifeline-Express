@@ -210,6 +210,181 @@ namespace IronCaravan.Editor
             Debug.Log("<color=green><b>[Iron Caravan]</b> 3. Aşama (Sol Açık Peron, Yolcu Vagonu, Sabır Sayacı & Telgraf Defteri) Kuruldu!</color>");
         }
 
+        [MenuItem("Tools/Iron Caravan/Setup Sprint 4 Scene (Track Editor & Menu Stack)")]
+        public static void SetupSprint4Scene()
+        {
+            string matFolder = "Assets/_Project/Art/Materials";
+            if (!Directory.Exists(matFolder)) Directory.CreateDirectory(matFolder);
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material matSteel = CreateOrGetMaterial(matFolder + "/Mat_Rail_Steel.mat", shader, new Color(0.7f, 0.72f, 0.75f));
+            Material matWood = CreateOrGetMaterial(matFolder + "/Mat_Wood_Tie.mat", shader, new Color(0.35f, 0.22f, 0.14f));
+            Material matGround = CreateOrGetMaterial(matFolder + "/Mat_Ground.mat", shader, new Color(0.48f, 0.44f, 0.38f));
+            Material matCanyon = CreateOrGetMaterial(matFolder + "/Mat_Canyon_Dark.mat", shader, new Color(0.14f, 0.11f, 0.10f));
+            Material matBridge = CreateOrGetMaterial(matFolder + "/Mat_Bridge_Iron.mat", shader, new Color(0.42f, 0.24f, 0.16f));
+            Material matCityWall = CreateOrGetMaterial(matFolder + "/Mat_City_Wall.mat", shader, new Color(0.76f, 0.68f, 0.54f));
+            Material matCityRoof = CreateOrGetMaterial(matFolder + "/Mat_City_Roof.mat", shader, new Color(0.22f, 0.42f, 0.52f));
+            AssetDatabase.SaveAssets();
+
+            // 1. Mevcut ray hattını 60. metrede kes (60m - 100m arası Kanyon Uçurumu olsun!)
+            GameObject trackRoot = GameObject.Find("RailTrack");
+            if (trackRoot != null)
+            {
+                Transform ground = trackRoot.transform.Find("Ground");
+                if (ground != null)
+                {
+                    ground.position = new Vector3(0f, -0.1f, 20f);
+                    ground.localScale = new Vector3(6f, 1f, 8f); // -20m .. +60m arası
+                }
+
+                Transform leftRail = trackRoot.transform.Find("LeftRail");
+                Transform rightRail = trackRoot.transform.Find("RightRail");
+                if (leftRail != null)
+                {
+                    leftRail.position = new Vector3(-0.5f, 0.05f, 20f);
+                    leftRail.localScale = new Vector3(0.08f, 0.1f, 80f);
+                }
+                if (rightRail != null)
+                {
+                    rightRail.position = new Vector3(0.5f, 0.05f, 20f);
+                    rightRail.localScale = new Vector3(0.08f, 0.1f, 80f);
+                }
+
+                // 60. metreden sonraki eski travers ve direkleri temizle
+                CleanupPastZ(trackRoot.transform.Find("Sleepers"), 60f);
+                CleanupPastZ(trackRoot.transform.Find("TelegraphPoles"), 60f);
+            }
+
+            // 2. Kanyon Uçurumu (60m - 100m) + Karşı Kıyı & Kanyon Şehri (100m - 135m)
+            GameObject existingCanyon = GameObject.Find("CanyonAndCity");
+            if (existingCanyon != null) Object.DestroyImmediate(existingCanyon);
+
+            GameObject canyonRoot = new GameObject("CanyonAndCity");
+
+            // Koyu renkli Kanyon Uçurumu tabanı (60m - 100m arası)
+            GameObject chasm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            chasm.name = "CanyonChasm";
+            chasm.transform.parent = canyonRoot.transform;
+            chasm.transform.position = new Vector3(0f, -3.5f, 80f);
+            chasm.transform.localScale = new Vector3(60f, 0.5f, 40f);
+            chasm.GetComponent<MeshRenderer>().sharedMaterial = matCanyon;
+
+            // Karşı Kıyı Zemini (100m - 140m)
+            GameObject farGround = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            farGround.name = "FarGround";
+            farGround.transform.parent = canyonRoot.transform;
+            farGround.transform.position = new Vector3(0f, -0.1f, 120f);
+            farGround.transform.localScale = new Vector3(6f, 1f, 4f);
+            farGround.GetComponent<MeshRenderer>().sharedMaterial = matGround;
+
+            // Karşı Kıyı Rayları (100m - 130m)
+            CreateRailSegment(canyonRoot.transform, "FarLeftRail", -0.5f, 115f, 30f, matSteel);
+            CreateRailSegment(canyonRoot.transform, "FarRightRail", 0.5f, 115f, 30f, matSteel);
+            for (float z = 101f; z <= 128f; z += 1.5f)
+            {
+                GameObject tie = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tie.name = "FarSleeper";
+                tie.transform.parent = canyonRoot.transform;
+                tie.transform.position = new Vector3(0f, 0f, z);
+                tie.transform.localScale = new Vector3(1.6f, 0.06f, 0.35f);
+                tie.GetComponent<MeshRenderer>().sharedMaterial = matWood;
+            }
+
+            // Hedef Şehir: KANYON ŞEHRİ (Z = 110m, rayın sol tarafında kameraya açık!)
+            GameObject cityGroup = new GameObject("City_KanyonSehri");
+            cityGroup.transform.parent = canyonRoot.transform;
+            cityGroup.transform.position = new Vector3(-4.5f, 0f, 112f);
+
+            // Şehir Binaları (3 basit low-poly bina)
+            CreateCityBuilding(cityGroup.transform, "TownHall", new Vector3(-1f, 0f, 0f), new Vector3(4f, 4.5f, 6f), matCityWall, matCityRoof);
+            CreateCityBuilding(cityGroup.transform, "MarketHouse", new Vector3(-2f, 0f, -7f), new Vector3(3.5f, 3.2f, 4.5f), matCityWall, matCityRoof);
+            CreateCityBuilding(cityGroup.transform, "Tower", new Vector3(-2.5f, 0f, 6.5f), new Vector3(2.8f, 6f, 2.8f), matCityWall, matCityRoof);
+
+            // 3. 3D KANYON KÖPRÜSÜ (60m - 100m arası) -> Editörde yol tamamlanınca aktif olur!
+            GameObject bridge = new GameObject("CanyonBridge");
+            bridge.transform.parent = canyonRoot.transform;
+
+            GameObject bridgeDeck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            bridgeDeck.name = "BridgeDeck";
+            bridgeDeck.transform.parent = bridge.transform;
+            bridgeDeck.transform.position = new Vector3(0f, -0.2f, 80f);
+            bridgeDeck.transform.localScale = new Vector3(2.6f, 0.35f, 40f);
+            bridgeDeck.GetComponent<MeshRenderer>().sharedMaterial = matBridge;
+
+            // Köprü yan korkulukları
+            CreateRailSegment(bridge.transform, "BridgeRailLeft", -0.5f, 80f, 40f, matSteel);
+            CreateRailSegment(bridge.transform, "BridgeRailRight", 0.5f, 80f, 40f, matSteel);
+
+            // Köprü ayakları
+            float[] pillarZs = { 66f, 75f, 85f, 94f };
+            foreach (float pz in pillarZs)
+            {
+                GameObject leg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                leg.name = "BridgePillar";
+                leg.transform.parent = bridge.transform;
+                leg.transform.position = new Vector3(0f, -1.9f, pz);
+                leg.transform.localScale = new Vector3(2.0f, 3.2f, 0.8f);
+                leg.GetComponent<MeshRenderer>().sharedMaterial = matBridge;
+            }
+
+            // 4. TrackEditorManager'ı kur ve 3D köprüyü bağla
+            GameObject existing = GameObject.Find("TrackEditorManager");
+            if (existing != null) Object.DestroyImmediate(existing);
+
+            GameObject manager = new GameObject("TrackEditorManager");
+            TrackEditorController editorCtrl = manager.AddComponent<TrackEditorController>();
+
+            SerializedObject so = new SerializedObject(editorCtrl);
+            so.FindProperty("canyonBridgeVisual").objectReferenceValue = bridge;
+            so.ApplyModifiedProperties();
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
+                UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene()
+            );
+
+            Debug.Log("<color=green><b>[Iron Caravan]</b> 4. Aşama (3D Kanyon Köprüsü, Hedef Şehir & Ray Editörü) Kuruldu!</color>");
+        }
+
+        private static void CleanupPastZ(Transform parent, float maxZ)
+        {
+            if (parent == null) return;
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = parent.GetChild(i);
+                if (child.position.z > maxZ)
+                {
+                    Object.DestroyImmediate(child.gameObject);
+                }
+            }
+        }
+
+        private static void CreateRailSegment(Transform parent, string name, float x, float centerZ, float length, Material mat)
+        {
+            GameObject rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            rail.name = name;
+            rail.transform.parent = parent;
+            rail.transform.position = new Vector3(x, 0.05f, centerZ);
+            rail.transform.localScale = new Vector3(0.08f, 0.1f, length);
+            rail.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        private static void CreateCityBuilding(Transform parent, string name, Vector3 localPos, Vector3 size, Material wallMat, Material roofMat)
+        {
+            GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            b.name = name;
+            b.transform.parent = parent;
+            b.transform.localPosition = new Vector3(localPos.x, size.y * 0.5f, localPos.z);
+            b.transform.localScale = size;
+            b.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+            GameObject r = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            r.name = name + "_Roof";
+            r.transform.parent = parent;
+            r.transform.localPosition = new Vector3(localPos.x, size.y + 0.25f, localPos.z);
+            r.transform.localScale = new Vector3(size.x + 0.4f, 0.5f, size.z + 0.4f);
+            r.GetComponent<MeshRenderer>().sharedMaterial = roofMat;
+        }
+
         private static GameObject CreatePassengerWagonModel(string name, Material bodyMat, Material frameMat, Material wheelMat, Material windowMat)
         {
             GameObject wagon = CreateWagonModel(name, bodyMat, frameMat, wheelMat, isArmored: false);

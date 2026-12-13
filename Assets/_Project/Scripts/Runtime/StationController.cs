@@ -126,6 +126,9 @@ namespace IronCaravan.Runtime
 
         private void Update()
         {
+            // Menü veya Kanyon Ray Editörü açıkken istasyon tuşlarını durdur
+            if (TrackEditorController.IsMenuOpen) return;
+
             float now = Time.time;
 
             // 1. Slayt 14: Telgraf mesajları kuyruktan ANLIK ve OTOMATİK akar!
