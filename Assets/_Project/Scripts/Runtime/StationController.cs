@@ -48,32 +48,42 @@ namespace IronCaravan.Runtime
         private float _nextAutoDeliverTime = 0f;
 
         private int _nextPassengerNumber = 1;
-        private int _boardedCount = 0;
+        // 5 şehirde binen yolcuları biniş şehrine göre tutar (Zero-GC sabit dizi)
+        private readonly int[] _boardedByOriginCity = new int[5];
         private int _cancelledCount = 0;
         private int _waitingCount = 0;
         private bool _wasAtStation = false;
 
-        // Okunaklı koyu arayüz stilleri (Bir kez oluşturulur - Zero-GC)
-        private Texture2D _panelBg;
-        private Texture2D _guideBg;
-        private GUIStyle _boxStyle;
-        private GUIStyle _guideBoxStyle;
-        private GUIStyle _guideTextStyle;
-        private GUIStyle _headerStyle;
-        private GUIStyle _textStyle;
+        public static int BoardedPassengersCount { get; private set; }
+        public static int WaitingPassengersCount { get; private set; }
+        public static int DisembarkablePassengersCount { get; private set; }
 
-        private bool IsTrainAtStation
+        private int TotalBoardedCount
         {
             get
             {
-                if (locomotive == null || stationDefinition == null) return false;
-                float diff = Mathf.Abs(locomotive.CurrentDistance - stationDefinition.PlatformDistance);
-                return diff <= stationDefinition.StopRadius;
+                int sum = 0;
+                for (int i = 0; i < _boardedByOriginCity.Length; i++) sum += _boardedByOriginCity[i];
+                return sum;
             }
         }
 
+        // Tren şu an 5 şehirden hangisinin peronunda? (Değilse -1)
+        private int CurrentCityIndex => locomotive != null ? SteppeTrackNetwork.GetNearestCity(locomotive.transform.position, 16f) : -1;
+        private bool IsTrainAtStation => CurrentCityIndex >= 0;
+
+        // Okunaklı koyu arayüz stilleri (Bir kez oluşturulur - Zero-GC)
+        private Texture2D _panelBg;
+        private Texture2D _borderGoldTex;
+        private bool _stylesReady = false;
+        private GUIStyle _headerStyle;
+        private GUIStyle _textStyle;
+
         private void Awake()
         {
+            BoardedPassengersCount = 0;
+            WaitingPassengersCount = 0;
+            DisembarkablePassengersCount = 0;
             if (locomotive == null)
             {
                 locomotive = FindFirstObjectByType<LocomotiveController>();
@@ -90,12 +100,12 @@ namespace IronCaravan.Runtime
             );
 
             _panelBg = new Texture2D(1, 1);
-            _panelBg.SetPixel(0, 0, new Color(0.08f, 0.10f, 0.14f, 0.88f));
+            _panelBg.SetPixel(0, 0, new Color(0.08f, 0.11f, 0.16f, 0.94f));
             _panelBg.Apply();
 
-            _guideBg = new Texture2D(1, 1);
-            _guideBg.SetPixel(0, 0, new Color(0.14f, 0.22f, 0.12f, 0.94f));
-            _guideBg.Apply();
+            _borderGoldTex = new Texture2D(1, 1);
+            _borderGoldTex.SetPixel(0, 0, new Color(0.85f, 0.65f, 0.24f, 0.95f));
+            _borderGoldTex.Apply();
 
             _telegraphFeed.Send("Bozkır İstasyonu açık. Hoş geldiniz!");
         }
@@ -103,7 +113,7 @@ namespace IronCaravan.Runtime
         private void OnDestroy()
         {
             if (_panelBg != null) Destroy(_panelBg);
-            if (_guideBg != null) Destroy(_guideBg);
+            if (_borderGoldTex != null) Destroy(_borderGoldTex);
         }
 
         // Slayt 9 KURALI: Telgraf aboneliği OnEnable içinde açılır
@@ -126,6 +136,18 @@ namespace IronCaravan.Runtime
 
         private void Update()
         {
+            BoardedPassengersCount = TotalBoardedCount;
+            WaitingPassengersCount = _waitingCount;
+
+            int cityNow = CurrentCityIndex;
+            int disembarkable = 0;
+            if (cityNow >= 0)
+            {
+                for (int i = 0; i < _boardedByOriginCity.Length; i++)
+                    if (i != cityNow) disembarkable += _boardedByOriginCity[i];
+            }
+            DisembarkablePassengersCount = disembarkable;
+
             // Menü veya Kanyon Ray Editörü açıkken istasyon tuşlarını durdur
             if (TrackEditorController.IsMenuOpen) return;
 
@@ -139,10 +161,13 @@ namespace IronCaravan.Runtime
             }
 
             // 2. Tren istasyona ilk kez yanaşınca anlık telgraf düşer
-            bool atStationNow = IsTrainAtStation;
+            bool atStationNow = cityNow >= 0;
             if (atStationNow && !_wasAtStation)
             {
-                _telegraphFeed.Send("Tren istasyona yanaştı! [E] ile yolcu çağırıp [F] ile trene alın.");
+                if (disembarkable > 0)
+                    _telegraphFeed.Send($"Trende {disembarkable} yolcu var! [F] ile indir (+{disembarkable * MarketBoard.PassengerTicketReward} Altın)!");
+                else
+                    _telegraphFeed.Send("Tren istasyona yanaştı! [E] ile yolcu çağırıp [F] ile trene alın.");
             }
             _wasAtStation = atStationNow;
 
@@ -182,8 +207,8 @@ namespace IronCaravan.Runtime
             Passenger passenger = _platformQueue.JoinPlatform(pName, currentTime, patience);
 
             GameObject visual = _passengerPool.Get();
-            float baseZ = stationDefinition != null ? stationDefinition.PlatformDistance : 20f;
-            visual.transform.position = new Vector3(platformX, 0.5f, baseZ - 4f + (emptySlot * passengerSpacing));
+            int cityIdx = CurrentCityIndex >= 0 ? CurrentCityIndex : 0;
+            visual.transform.position = SteppeTrackNetwork.GetCityPlatformPassengerPos(cityIdx, emptySlot);
 
             _waitingVisuals[emptySlot] = new WaitingVisual
             {
@@ -197,34 +222,57 @@ namespace IronCaravan.Runtime
 
         private void BoardNextPassenger(float currentTime)
         {
-            if (!IsTrainAtStation)
+            int cityIdx = CurrentCityIndex;
+            if (cityIdx < 0)
             {
-                _telegraphFeed.Send("Yolcu almak için önce [W] ile 20. metredeki istasyona yanaşın!");
+                _telegraphFeed.Send("Yolcu almak/indirmek için 5 şehirden birinin peronuna yanaşın!");
                 return;
             }
 
+            string cityName = SteppeTrackNetwork.CityNames[cityIdx];
+
+            // 1. ÖNCE: BAŞKA herhangi bir şehirden binmiş yolcuları indir ve +30 Altın/yolcu kazan! (Exploit yok!)
+            int arrivingCount = 0;
+            for (int c = 0; c < _boardedByOriginCity.Length; c++)
+            {
+                if (c != cityIdx && _boardedByOriginCity[c] > 0)
+                {
+                    arrivingCount += _boardedByOriginCity[c];
+                    _boardedByOriginCity[c] = 0;
+                }
+            }
+
+            if (arrivingCount > 0)
+            {
+                int earned = arrivingCount * MarketBoard.PassengerTicketReward;
+                TrackEditorController.SharedMarket?.AddGold(earned, $"{arrivingCount} Yolcu → {cityName}");
+                _telegraphFeed.Send($"🪙 {arrivingCount} yolcu {cityName} peronunda indi! +{earned} Altın kazandınız!");
+                return;
+            }
+
+            // 2. SONRA: Mevcut perondaki sıradaki yolcuyu trene bindir (FIFO + Kapasite kontrolü)
             int capacity = locomotive != null ? locomotive.PassengerCapacity : 0;
             if (capacity == 0)
             {
-                _telegraphFeed.Send("Trende Yolcu Vagonu yok! Önce [2] tuşuna basıp Yolcu Vagonu takın.");
+                _telegraphFeed.Send("Trende Yolcu Vagonu yok! Önce [2] ile Yolcu Vagonu (50 Altın) alın.");
                 return;
             }
 
-            if (_boardedCount >= capacity)
+            if (TotalBoardedCount >= capacity)
             {
-                _telegraphFeed.Send($"Koltuklar doldu ({_boardedCount}/{capacity})! Yeni [2] Yolcu Vagonu takın.");
+                _telegraphFeed.Send($"Koltuklar doldu ({TotalBoardedCount}/{capacity})! Başka bir şehre götürüp [F] ile indirin!");
                 return;
             }
 
             if (_platformQueue.TryBoardNext(currentTime, out Passenger boarded))
             {
                 ReleaseVisualForPassenger(boarded);
-                _boardedCount++;
-                _telegraphFeed.Send($"✅ {boarded.Name} trene bindi! (Koltuk: {_boardedCount}/{capacity})");
+                _boardedByOriginCity[cityIdx]++;
+                _telegraphFeed.Send($"✅ {boarded.Name} {cityName}'den bindi ({TotalBoardedCount}/{capacity}) → Başka şehirde +30 Altın!");
             }
             else
             {
-                _telegraphFeed.Send("Peronda yolcu yok. Önce [E] ile perona yolcu çağırın.");
+                _telegraphFeed.Send("Peronda yolcu yok. [E] ile perona yolcu çağırabilirsiniz.");
             }
         }
 
@@ -305,6 +353,8 @@ namespace IronCaravan.Runtime
             }
 
             Debug.Log($"<color=cyan>[Telgraf]</color> {message}");
+            // Yolcu indi/bindi/sabır mesajları hızlıca (1.8 sn) geçsin, diğer uyarıları kapatmasın!
+            TrackEditorController.PushBigBanner($"TELGRAF: {message}", isWarning: false, isSuccess: false, duration: 1.8f);
         }
 
         // İlk kez oynayan kişiye eş zamanlı olarak sıradaki adımı söyler
@@ -315,19 +365,19 @@ namespace IronCaravan.Runtime
             if (locomotive != null && locomotive.IsCaravanSplit)
                 return "⚠️ KANCALAR KESİLDİ! [S] ile geri geri gelip kopan vagonlara bağlanın!";
 
-            if (capacity == 0)
-                return "🎯 ADIM 1: [2] tuşuna basıp bir Yolcu Vagonu takın (+4 Koltuk)";
+            if (capacity == 0 && (locomotive == null || locomotive.CargoCapacity == 0))
+                return "🎯 ADIM 1: [2] Yolcu Vagonu (50 Altın) veya [1] Kargo Vagonu (80 Altın) alın!";
 
-            if (!IsTrainAtStation && _boardedCount == 0)
-                return "🎯 ADIM 2: [W] ile 20. metredeki Bozkır İstasyonuna yanaşın";
+            if (!IsTrainAtStation && TotalBoardedCount == 0)
+                return "🎯 ADIM 2: [W] ile Değirmenköy (20m) istasyonuna yanaşın!";
 
-            if (_waitingCount == 0 && _boardedCount == 0)
-                return "🎯 ADIM 3: [E] tuşuna basıp perona yolcu çağırın";
+            if (_waitingCount == 0 && TotalBoardedCount == 0 && capacity > 0)
+                return "🎯 ADIM 3: [E] ile perona yolcu çağırın, [F] ile trene alın (+30 Altın/yolcu)!";
 
-            if (_waitingCount > 0 && _boardedCount < capacity)
-                return "🎯 ADIM 4: [F] tuşuna basıp sıradaki yolcuyu trene bindirin!";
+            if (_waitingCount > 0 && TotalBoardedCount < capacity)
+                return "🎯 ADIM 4: [F] ile yolcuları trene alın ve karşı şehre götürüp indirin!";
 
-            return "✅ Harika! Şimdi [1] Kargo, [3] Zırhlı veya [Q] Haydut Saldırısını deneyin!";
+            return "✅ [Tab] → Pazar & Görevler | [W/S] Şehirler arası yolcu (+30 Altın) & kargo taşıyın!";
         }
 
         private string BuildPatienceSummary()
@@ -355,86 +405,61 @@ namespace IronCaravan.Runtime
 
         private void EnsureStyles()
         {
-            if (_boxStyle != null) return;
+            if (_stylesReady && _headerStyle != null && _textStyle != null) return;
 
-            _boxStyle = new GUIStyle(GUI.skin.box);
-            _boxStyle.normal.background = _panelBg;
-
-            _guideBoxStyle = new GUIStyle(GUI.skin.box);
-            _guideBoxStyle.normal.background = _guideBg;
-
-            _guideTextStyle = new GUIStyle(GUI.skin.label)
+            _headerStyle = new GUIStyle
             {
-                fontSize = 16,
+                fontSize = 17,
                 fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter,
                 richText = true
             };
-            _guideTextStyle.normal.textColor = new Color(0.95f, 1f, 0.75f);
+            _headerStyle.normal.textColor = new Color(1f, 0.86f, 0.36f);
 
-            _headerStyle = new GUIStyle(GUI.skin.label)
+            _textStyle = new GUIStyle
             {
                 fontSize = 15,
-                fontStyle = FontStyle.Bold,
-                richText = true
-            };
-            _headerStyle.normal.textColor = new Color(1f, 0.85f, 0.4f);
-
-            _textStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 13,
                 richText = true,
                 wordWrap = true
             };
             _textStyle.normal.textColor = Color.white;
+
+            _stylesReady = true;
         }
 
         private void OnGUI()
         {
+            // Menü, Oyun Bitti veya Haydut Çatışması sırasında sağ üst kutuyu gizle (ekranı aç!)
+            if (TrackEditorController.IsMenuOpen || BanditWaveController.IsWaveActive || (locomotive != null && locomotive.IsGameOver)) return;
+
+            GUI.color = Color.white;
+            GUI.contentColor = Color.white;
             EnsureStyles();
 
-            // 1. ÜST ORTA CANLI REHBER ÇUBUĞU (İlk kez oynayana adım adım rehber!)
-            float guideW = Mathf.Min(680f, Screen.width - 30f);
-            float guideX = (Screen.width - guideW) * 0.5f;
-            GUI.Box(new Rect(guideX, 12, guideW, 46), GUIContent.none, _guideBoxStyle);
-            GUI.Label(new Rect(guideX + 10, 14, guideW - 20, 42), GetCurrentTutorialStep(), _guideTextStyle);
-
-            // 2. SAĞ PANEL: İSTASYON VE OTOMATİK TELGRAF
-            float w = 370f;
-            float h = 285f;
-            float x = Screen.width - w - 15f;
-            float y = 72f;
-            string stationTitle = stationDefinition != null ? stationDefinition.StationName : "İstasyon";
+            // SAĞ ÜSTTE SADE, ÇAKIŞMASIZ İSTASYON & YOLCU PERONU KUTUSU (Telgraf artık üst ortada kocaman çıkar!)
+            float w = 330f;
+            float h = 152f;
+            float x = Screen.width - w - 12f;
+            float y = 12f;
             int capacity = locomotive != null ? locomotive.PassengerCapacity : 0;
 
-            GUI.Box(new Rect(x, y, w, h), GUIContent.none, _boxStyle);
+            GUI.DrawTexture(new Rect(x, y, w, h), _borderGoldTex);
+            GUI.DrawTexture(new Rect(x + 2f, y + 2f, w - 4f, h - 4f), _panelBg);
 
-            GUI.Label(new Rect(x + 14, y + 10, w - 28, 24), $"🏛️ {stationTitle.ToUpper()}", _headerStyle);
+            int nearCity = CurrentCityIndex;
+            string activeStationTitle = nearCity >= 0
+                ? $"{SteppeTrackNetwork.CityNames[nearCity].ToUpper()} PERONU"
+                : "BOZKIR YOLU (İstasyonda Değil)";
+            GUI.Label(new Rect(x + 12f, y + 8f, w - 24f, 24f), activeStationTitle, _headerStyle);
 
-            string dockStatus = IsTrainAtStation
-                ? "<color=#66ff88><b>✅ İSTASYONDASINIZ (Biniş Açık)</b></color>"
-                : $"<color=#ffdd66>İstasyon {(stationDefinition != null ? stationDefinition.PlatformDistance : 20f):F0}. metrede</color>";
+            string dockStatus = nearCity < 0
+                ? "<color=#ffdd66>Bir şehir peronuna yanaşın</color>"
+                : (DisembarkablePassengersCount > 0
+                    ? $"<color=#ffeb55><b>▶ [F] İLE {DisembarkablePassengersCount} YOLCUYU İNDİR! (+{DisembarkablePassengersCount * MarketBoard.PassengerTicketReward} Altın)</b></color>"
+                    : "<color=#66ff88><b>[E] Yolcu Çağır · [F] İndir / Bindir</b></color>");
 
-            GUI.Label(new Rect(x + 14, y + 38, w - 28, 22), dockStatus, _textStyle);
-            GUI.Label(new Rect(x + 14, y + 60, w - 28, 22), $"<b>Peronda:</b> {_waitingCount}  |  <b>Binen:</b> {_boardedCount}/{capacity}  |  <b>Ayrılan:</b> {_cancelledCount}", _textStyle);
-            GUI.Label(new Rect(x + 14, y + 82, w - 28, 22), $"<b>ObjectPool (Havuzda Hazır):</b> {_passengerPool.AvailableCount}", _textStyle);
-
-            GUI.Label(new Rect(x + 14, y + 108, w - 28, 34), $"<b>⏳ Sabır:</b> <color=#ffee99>{BuildPatienceSummary()}</color>", _textStyle);
-
-            // Doğru toplam telgraf sayacı (okunan + sırada bekleyen)
-            int totalMessages = _historyCount + _telegraphFeed.PendingCount;
-            string telegraphHeader = _historyCount > 0
-                ? $"<b>📜 Telgraf ({_historyViewIndex + 1} / {totalMessages})</b>  <color=#aaaaaa>[A / D: Gez]</color>"
-                : "<b>📜 Telgraf (0 / 0)</b>";
-            string shownTelegraph = (_historyViewIndex >= 0 && _historyViewIndex < _historyCount)
-                ? _telegraphHistory[_historyViewIndex]
-                : "Henüz mesaj yok.";
-
-            GUI.Label(new Rect(x + 14, y + 148, w - 28, 22), telegraphHeader, _textStyle);
-            GUI.Label(new Rect(x + 14, y + 170, w - 28, 46), $"<color=#aaffff>{shownTelegraph}</color>", _textStyle);
-
-            GUI.Label(new Rect(x + 14, y + 226, w - 28, 20), "<b>[E]</b>  Perona Yolcu Çağır (Queue + Pool.Get)", _textStyle);
-            GUI.Label(new Rect(x + 14, y + 248, w - 28, 20), "<b>[F]</b>  Sıradaki Yolcuyu Trene Al (FIFO + Pool.Release)", _textStyle);
+            GUI.Label(new Rect(x + 12f, y + 36f, w - 24f, 24f), dockStatus, _textStyle);
+            GUI.Label(new Rect(x + 12f, y + 66f, w - 24f, 24f), $"<b>Peronda:</b> {_waitingCount}   |   <b>Trende:</b> {TotalBoardedCount}/{capacity}   |   <b>Havuz:</b> {_passengerPool.AvailableCount}", _textStyle);
+            GUI.Label(new Rect(x + 12f, y + 96f, w - 24f, 44f), $"<b>Sabır:</b> <color=#ffee99>{BuildPatienceSummary()}</color>", _textStyle);
         }
     }
 }

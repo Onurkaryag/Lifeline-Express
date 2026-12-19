@@ -4,13 +4,14 @@ namespace IronCaravan.Runtime
 {
     /// <summary>
     /// Slayt 7: Thin MonoBehaviour.
-    /// Sadece vagonun 3D modelini ray üzerindeki mesafeye yerleştirir.
+    /// Vagonun 3D modelini dallanan/kavisli ray hattındaki konuma ve açıya yerleştirir.
     /// </summary>
     public sealed class WagonView : MonoBehaviour
     {
         public void SetDistance(float distance)
         {
-            transform.position = new Vector3(0f, 0.5f, distance);
+            SteppeTrackNetwork.SampleActiveRoute(distance, out Vector3 pos, out Quaternion rot);
+            transform.SetPositionAndRotation(pos, rot);
         }
     }
 }

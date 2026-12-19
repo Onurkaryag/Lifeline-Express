@@ -68,6 +68,28 @@ namespace IronCaravan.Simulation
             }
         }
 
+        // 2. KANYON BULMACASI (Demirkaya <-> Kömürtepe Kuzey Dağ Kanyonu — daha zorlu kaya engelleri!)
+        public static TrackGrid CreateNorthernCanyon(int width = 8, int height = 5)
+        {
+            var grid = new TrackGrid(width, height);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                    if (grid.GetTile(x, y) == TileKind.Rock)
+                        grid.SetTile(x, y, TileKind.Empty);
+
+            if (width >= 8 && height >= 5)
+            {
+                grid.SetTile(2, 1, TileKind.Rock);
+                grid.SetTile(2, 2, TileKind.Rock);
+                grid.SetTile(2, 3, TileKind.Rock);
+                grid.SetTile(5, 0, TileKind.Rock);
+                grid.SetTile(5, 1, TileKind.Rock);
+                grid.SetTile(5, 2, TileKind.Rock);
+                grid.SetTile(4, 4, TileKind.Rock);
+            }
+            return grid;
+        }
+
         public bool IsInside(int x, int y)
         {
             return x >= 0 && x < Width && y >= 0 && y < Height;
