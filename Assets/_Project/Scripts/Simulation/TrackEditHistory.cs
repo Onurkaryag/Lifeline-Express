@@ -3,6 +3,7 @@ using IronCaravan.Collections;
 namespace IronCaravan.Simulation
 {
     // Kanyon ray editörü için çift ArrayStack tabanlı Geri Al / İleri Al geçmişi.
+    // Oyun karşılığı: [K] Köprü Editöründe ray koyarken [Z] / [Ctrl+Z] Geri Al ve [Y] / [Ctrl+Y] İleri Al.
     // Do, Undo ve Redo işlemlerinin tamamı O(1) çalışır.
     public sealed class TrackEditHistory
     {

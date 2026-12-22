@@ -2,12 +2,12 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Çift yönlü bağlı listenin tek bir düğümü (önceki ve sonraki işaretçili)
+    // Tren zincirindeki tek bir vagon halkası (önündeki ve arkasındaki vagona kancalı).
     public sealed class DLNode<T>
     {
         public T Value;
-        public DLNode<T> Prev;
-        public DLNode<T> Next;
+        public DLNode<T> Prev; // Ön kanca (öndeki vagon)
+        public DLNode<T> Next; // Arka kanca (arkadaki vagon)
 
         public DLNode(T value)
         {
@@ -17,16 +17,17 @@ namespace IronCaravan.Collections
         }
     }
 
-    // Çift yönlü bağlı liste. AddLast, InsertAfter, Remove ve Concat O(1) çalışır.
+    // Çift yönlü bağlı liste.
+    // Oyunda kullanıldığı yer: Tren ve Vagon Zinciri (TrainChain) — ekleme, araya sokma, kopma ve tekrar bağlama.
     public sealed class DoublyLinkedList<T>
     {
-        public DLNode<T> Head; // Listenin başı (Lokomotif)
-        public DLNode<T> Tail; // Listenin sonu (Son vagon)
+        public DLNode<T> Head; // Trenin en başı (Lokomotif)
+        public DLNode<T> Tail; // Trenin en arkası (Son vagon)
         public int Count;
 
         public bool IsEmpty => Count == 0;
 
-        // Sona yeni düğüm ekler — O(1)
+        // [1] Kargo veya [2] Yolcu vagonunu trenin en arkasına bağlar — O(1)
         public DLNode<T> AddLast(T v)
         {
             var node = new DLNode<T>(v);
@@ -47,7 +48,7 @@ namespace IronCaravan.Collections
             return node;
         }
 
-        // Verilen n düğümünün hemen arkasına yeni düğüm sokar — O(1)
+        // [3] Zırhlı vagonu trenin ortasındaki bir vagonun hemen arkasına sokar — O(1)
         public DLNode<T> InsertAfter(DLNode<T> n, T v)
         {
             if (n == null)
@@ -69,7 +70,7 @@ namespace IronCaravan.Collections
             return newNode;
         }
 
-        // Düğümü komşu bağlarını güncelleyerek kaydırmadan siler — O(1)
+        // [4] Sondaki vagonu veya [5] aradaki Zırhlı vagonu kaydırma yapmadan zincirden söker — O(1)
         public void Remove(DLNode<T> n)
         {
             if (n == null) return;
@@ -89,7 +90,7 @@ namespace IronCaravan.Collections
             Count--;
         }
 
-        // Listeyi n düğümünden sonrasıyla ikiye böler ve kopan parçayı döndürür
+        // [X] Fırtınada yük bırakma veya haydut saldırısında treni n vagonundan ikiye böler
         public DoublyLinkedList<T> SplitAfter(DLNode<T> n)
         {
             if (n == null || n == Tail)
@@ -115,7 +116,7 @@ namespace IronCaravan.Collections
             return secondList;
         }
 
-        // Başka bir listeyi bu listenin sonuna tek seferde bağlar — O(1)
+        // [S] ile geri yanaşınca kopan vagon zincirini tek seferde tekrar bağlar — O(1)
         public void Concat(DoublyLinkedList<T> other)
         {
             if (other == null || other.IsEmpty) return;
@@ -139,7 +140,7 @@ namespace IronCaravan.Collections
             other.Count = 0;
         }
 
-        // Tüm Prev/Next bağlarını takas ederek listeyi yerinde ters çevirir — O(n)
+        // Döner tablada vagon sırasını yerinde ters çevirir — O(n)
         public void Reverse()
         {
             if (Count <= 1) return;

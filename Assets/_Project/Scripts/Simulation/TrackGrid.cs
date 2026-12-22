@@ -12,10 +12,12 @@ namespace IronCaravan.Simulation
     }
 
     // RingQueue tabanlı BFS ile yol doğrulaması yapan saf C# kanyon ray ızgarası.
+    // Oyun karşılığı: [K] Kanyon Köprü Editörü (8x5 karelik ızgara; Start'tan Goal'a ray bağlanınca 3D köprü açılır).
     public sealed class TrackGrid
     {
         private readonly TileKind[] _tiles;
 
+        // Kanyon ızgarasının sütun (Width=8) ve satır (Height=5) boyutları
         public int Width { get; }
         public int Height { get; }
         public int StartX { get; private set; }

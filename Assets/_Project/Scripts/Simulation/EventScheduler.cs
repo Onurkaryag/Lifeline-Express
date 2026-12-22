@@ -26,6 +26,7 @@ namespace IronCaravan.Simulation
     }
 
     // MinHeap tabanlı zamanlanmış dünya olayları ve VIP öncelik kuyruğu.
+    // Oyun karşılığı: Güzergah ortasında zamanı gelince tetiklenen Haydut Pusuları (BanditWaveController) ve VIP yolcu önceliği.
     public sealed class EventScheduler
     {
         private readonly MinHeap<ScheduledWorldEvent, float> _events = new MinHeap<ScheduledWorldEvent, float>(16);

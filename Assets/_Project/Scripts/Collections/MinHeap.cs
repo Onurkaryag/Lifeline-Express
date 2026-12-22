@@ -4,20 +4,21 @@ using System.Collections.Generic;
 namespace IronCaravan.Collections
 {
     // Öncelik güncelleme (decrease-key) destekli ikili Min-Heap.
-    // Eşit öncelikte ilk eklenen önce çıkar (FIFO). Push, Pop ve TryUpdatePriority O(log n).
+    // Oyunda kullanıldığı yerler: [M] Harita Dijkstra En Hızlı Rota (RoutePlanner),
+    // Zamanlanmış Haydut/Fırtına Olayları ve VIP Yolcu Önceliği (EventScheduler).
     public sealed class MinHeap<TItem, TPriority> where TPriority : IComparable<TPriority>
     {
         private struct Entry
         {
             public TItem Item;
             public TPriority Priority;
-            public long Sequence; // Eşit öncelikte geliş sırasını koruyan ikincil anahtar
+            public long Sequence; // Eşit öncelikli iki öğede önce geleni öne alır (FIFO)
         }
 
         private Entry[] _heap;
         private int _count;
         private long _nextSequence;
-        private readonly Dictionary<TItem, int> _indexMap; // Öncelik güncellemede O(1) indeks bulma
+        private readonly Dictionary<TItem, int> _indexMap; // Öğenin yığındaki yerini O(1) bulmak için
 
         public int Count => _count;
         public bool IsEmpty => _count == 0;
@@ -31,7 +32,7 @@ namespace IronCaravan.Collections
             _nextSequence = 0;
         }
 
-        // Yeni elemanı önceliğiyle ekler ve yukarı taşır — O(log n)
+        // Yeni şehir/olay/VIP yolcuyu önceliğiyle kuyruğa ekler — O(log n)
         public void Push(TItem item, TPriority priority)
         {
             if (_count == _heap.Length)
@@ -48,7 +49,7 @@ namespace IronCaravan.Collections
             SiftUp(idx);
         }
 
-        // En küçük öncelikli (en acil) elemanı çıkarıp döndürür — O(log n)
+        // En küçük öncelikli (en yakın şehir / en erken olay / en yüksek VIP) öğeyi çeker — O(log n)
         public TItem Pop()
         {
             if (_count == 0)
@@ -82,7 +83,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // Kuyruktaki bir elemanın önceliğini günceller (Dijkstra decrease-key) — O(log n)
+        // Dijkstra daha kısa yol bulduğunda şehrin mesafe önceliğini anında düşürür (decrease-key) — O(log n)
         public bool TryUpdatePriority(TItem item, TPriority newPriority)
         {
             if (!_indexMap.TryGetValue(item, out int idx))

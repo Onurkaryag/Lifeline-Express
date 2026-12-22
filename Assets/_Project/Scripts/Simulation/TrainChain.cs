@@ -3,10 +3,11 @@ using IronCaravan.Collections;
 namespace IronCaravan.Simulation
 {
     // DoublyLinkedList kullanarak vagon sırasını ve takip mesafelerini yöneten saf C# tren simülasyonu.
+    // Oyun karşılığı: [1] Kargo, [2] Yolcu, [3] Zırhlı ekleme, [4/5] sökme, [X] koparma, [S] bağlanma, [C] dizme.
     public sealed class TrainChain
     {
         private readonly DoublyLinkedList<WagonState> _chain;
-        private readonly float _spacing;
+        private readonly float _spacing; // Vagonlar arası takip mesafesi (metre; varsayılan 4m)
 
         public DoublyLinkedList<WagonState> Chain => _chain;
         public int WagonCount => _chain.Count;
@@ -19,14 +20,14 @@ namespace IronCaravan.Simulation
             _chain.AddLast(new WagonState("Black Devotion", 0f, 0f));
         }
 
-        // Trenin sonuna yeni vagon ekler — O(1)
+        // [1] Kargo veya [2] Yolcu vagonunu trenin en arkasına ekler — O(1)
         public DLNode<WagonState> AttachWagon(string wagonName)
         {
             float lastDistance = _chain.Tail != null ? _chain.Tail.Value.Distance - _spacing : 0f;
             return _chain.AddLast(new WagonState(wagonName, lastDistance));
         }
 
-        // Zırhlı vagonu trenin ortasına InsertAfter ile sokar — O(1) ekleme
+        // [3] Zırhlı vagonu kargo/yolcu vagonlarının tam ortasına InsertAfter ile sokar — O(1) ekleme
         public (DLNode<WagonState> Node, int InsertIndex) InsertArmoredInMiddle(string wagonName = "Zırhlı Vagon")
         {
             if (_chain.Head == null) return (null, -1);
@@ -91,6 +92,7 @@ namespace IronCaravan.Simulation
             return GetWagonOrderRank(a.Name).CompareTo(GetWagonOrderRank(b.Name));
         }
 
+        // [C] Auto-Arrange sıralama önceliği (1: en önde, 3: en arkada; sıra buradan değiştirilebilir)
         private static int GetWagonOrderRank(string name)
         {
             if (name != null && name.Contains("Zırhlı")) return 1;

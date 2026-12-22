@@ -4,6 +4,7 @@ using IronCaravan.Collections;
 namespace IronCaravan.Simulation
 {
     // RingQueue ve doğrudan C# event kullanan FIFO telgraf mesaj akışı.
+    // Oyun karşılığı: Sol alttaki telgraf bildirim bandı (StationController OnEnable'da abone olur, OnDisable'da kapatır).
     public sealed class TelegraphFeed
     {
         private readonly RingQueue<string> _messages;

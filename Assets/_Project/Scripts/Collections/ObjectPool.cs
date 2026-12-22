@@ -2,7 +2,8 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // ArrayStack tabanlı nesne havuzu (Zero-GC tekrar kullanım). Get ve Release O(1).
+    // ArrayStack tabanlı nesne havuzu (Zero-GC: Instantiate/Destroy yerine nesneleri tekrar kullanır).
+    // Oyunda kullanıldığı yerler: Perondaki 3D Yolcu Modelleri (StationController) ve Haydut At Arabaları (BanditWaveController).
     public sealed class ObjectPool<T> where T : class
     {
         private readonly ArrayStack<T> _pool;
@@ -10,6 +11,7 @@ namespace IronCaravan.Collections
         private readonly Action<T> _onGet;
         private readonly Action<T> _onRelease;
 
+        // Havuzda tekrar kullanılmayı bekleyen hazır nesne sayısı
         public int AvailableCount => _pool.Count;
 
         public ObjectPool(
@@ -24,7 +26,7 @@ namespace IronCaravan.Collections
             _pool = new ArrayStack<T>(initialCapacity);
         }
 
-        // Havuzda hazır nesne varsa onu verir, yoksa yenisini üretir — O(1)
+        // Havuzdan hazır 3D yolcu/haydut çeker; boşsa fabrika metoduyla yeni üretir — O(1)
         public T Get()
         {
             T item = _pool.TryPop(out T pooledItem) ? pooledItem : _createFunc();
@@ -32,7 +34,7 @@ namespace IronCaravan.Collections
             return item;
         }
 
-        // Nesneyi yok etmek yerine havuza geri koyar — O(1)
+        // İşi biten yolcu/haydut objesini silmez (Destroy yok), gizleyip havuza geri koyar — O(1)
         public void Release(T item)
         {
             if (item == null) return;

@@ -30,6 +30,7 @@ namespace IronCaravan.Simulation
     }
 
     // İptal bayraklı FIFO yolcu peronu kuyruğu (RingQueue tabanlı).
+    // Oyun karşılığı: İstasyon peronunda [E] ile çağrılan ve [F] ile trene binen yolcu sırası.
     public sealed class PlatformQueue
     {
         private readonly RingQueue<Passenger> _queue;
@@ -42,7 +43,7 @@ namespace IronCaravan.Simulation
             _queue = new RingQueue<Passenger>(initialCapacity);
         }
 
-        // Yeni yolcuyu peron kuyruğunun sonuna ekler — O(1) amortize
+        // [E] tuşuyla perona yeni yolcu geldiğinde sıranın sonuna ekler — O(1) amortize
         public Passenger JoinPlatform(string passengerName, float currentTime = 0f, float patience = 15f)
         {
             var passenger = new Passenger(passengerName, currentTime, patience);
@@ -50,7 +51,7 @@ namespace IronCaravan.Simulation
             return passenger;
         }
 
-        // İptal edilen veya sabrı biten yolcuları atlayarak sıradaki yolcuyu bindirir — O(1) amortize
+        // [F] tuşuyla trene binişte sabrı dolan veya iptal edilen yolcuları atlayıp ilk geçerli yolcuyu bindirir — O(1) amortize
         public bool TryBoardNext(float currentTime, out Passenger boardedPassenger)
         {
             while (_queue.TryDequeue(out Passenger next))

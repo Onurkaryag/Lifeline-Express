@@ -85,11 +85,13 @@ namespace IronCaravan.Simulation
     }
 
     // RingQueue ile BFS (en az aktarma) ve MinHeap ile ağırlıklı Dijkstra (en hızlı rota) hesaplayıcı.
+    // Oyun karşılığı: [M] Harita ekranında şehir seçerken çizilen ve trenin makasını çeviren rota sistemi.
     public static class RoutePlanner
     {
+        // Tuz fırtınasının olduğu demiryolu hattının maliyet çarpanı (varsayılan 3 kat yavaşlatır)
         public const float DefaultStormFactor = 3f;
 
-        // Ağırlıksız en az aktarmalı rotayı RingQueue BFS ile bulur — O(V + E)
+        // [M] Haritada ağırlıksız en az aktarmalı rotayı RingQueue BFS ile bulur — O(V + E)
         public static RouteResult FindFewestHopsBFS(RailGraph graph, int start, int goal)
         {
             int n = graph.Count;

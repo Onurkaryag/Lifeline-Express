@@ -56,12 +56,13 @@ namespace IronCaravan.Simulation
             public int EarnedGold;
         }
 
-        public const int PassengerWagonCost = 50;
-        public const int CargoWagonCost = 80;
-        public const int ArmoredWagonCost = 120;
-        public const int PassengerTicketReward = 30;
-        public const int OrderCompletionBonus = 100;
-        public const int TotalCityCount = 5;
+        // Oyun ekonomisi sabitleri (vagon fiyatları, bilet geliri ve şehir görev ödülü)
+        public const int PassengerWagonCost = 50;      // [2] Yolcu Vagonu alış fiyatı (Altın)
+        public const int CargoWagonCost = 80;          // [1] Kargo Vagonu alış fiyatı (Altın)
+        public const int ArmoredWagonCost = 120;       // [3] Zırhlı Vagon alış fiyatı (Altın)
+        public const int PassengerTicketReward = 30;   // [F] Başka şehirde indirilen her yolcunun kazandırdığı Altın
+        public const int OrderCompletionBonus = 100;   // Bir şehrin ticaret görevi bitince verilen ekstra Altın ödülü
+        public const int TotalCityCount = 5;           // Haritadaki toplam şehir sayısı (kazanmak için 5/5)
 
         private readonly MarketGood[] _marketItems;
         private readonly int _marketCount;

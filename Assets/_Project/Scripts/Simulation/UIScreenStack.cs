@@ -2,7 +2,8 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // ArrayStack tabanlı LIFO menü ekran yığını. Open ve Back O(1) çalışır.
+    // ArrayStack tabanlı LIFO menü ekran yığını.
+    // Oyun karşılığı: [M] Harita, [P] Pazar, [K] Köprü, [H] Yardım menüleri ve [Esc] ile bir önceki ekrana dönme.
     public sealed class UIScreenStack
     {
         private readonly ArrayStack<string> _screens;

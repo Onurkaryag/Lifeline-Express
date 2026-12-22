@@ -2,8 +2,9 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Sabit kapasiteli dairesel tampon (Deque); zamanı geri sarma (Zero-GC) için kullanılır.
-    // Dolunca en eski kaydın üstüne yazar; PushBack ve TryPopBack O(1) çalışır.
+    // Sabit kapasiteli dairesel tampon (Deque).
+    // Oyunda kullanıldığı yer: [Shift] Zaman Pusulası (LocomotiveController — tren konumu, hızı ve canını 10 sn geri sarar).
+    // Kapasite dolunca yeni bellek ayırmaz, en eski kaydın üstüne yazar (Zero-GC).
     public sealed class RingBuffer<T>
     {
         private readonly T[] _items;
@@ -15,7 +16,7 @@ namespace IronCaravan.Collections
         public int Capacity => _items.Length;
         public bool IsEmpty => _count == 0;
 
-        // Varsayılan 500 kayıt = 50 Hz FixedUpdate ile tam 10 saniye
+        // 50 Hz FixedUpdate x 10 saniye = 500 kare kayıt (süreyi değiştirmek için kapasite değiştirilir)
         public RingBuffer(int capacity = 500)
         {
             if (capacity < 1) capacity = 500;
@@ -25,7 +26,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // Sona yeni kayıt ekler, dolduysa en eskinin üstüne yazar — O(1), Zero-GC
+        // Her FixedUpdate karesinde trenin anlık durumunu sona kaydeder; dolduysa en eskiyi ezer — O(1)
         public void PushBack(in T item)
         {
             _items[_end] = item;
@@ -37,7 +38,7 @@ namespace IronCaravan.Collections
                 _count++;
         }
 
-        // Geri sararken en son kaydı çeker — O(1), Zero-GC
+        // [Shift] basılıyken en yeni kayıttan geriye doğru kare çeker — O(1)
         public bool TryPopBack(out T item)
         {
             if (_count == 0)

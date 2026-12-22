@@ -2,12 +2,15 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Hazır List.Sort / Array.Sort / LINQ kullanmadan yazılan 4 özel sıralama algoritması.
+    // Hazır List.Sort / Array.Sort / LINQ yerine sıfırdan yazılan 4 özel sıralama algoritması.
+    // Oyunda kullanıldığı yerler: [P] Pazar Tablosu (MergeSort), Envanter Ekleme (InsertionSort),
+    // [G] Otomatik Yükleme & Liderlik Tablosu (HybridQuickSort) ve [C] Vagon Dizme (MergeSortLinkedList).
     public static class CustomSorts
     {
+        // HybridQuickSort'un küçük parçalarda InsertionSort'a geçtiği eşik boyutu (varsayılan 16)
         private const int QuickSortInsertionThreshold = 16;
 
-        // Eklemeli Sıralama (Insertion Sort): Neredeyse sıralı dizide O(n), en kötü O(n^2).
+        // 1) Insertion Sort: [P] Pazarda yeni mal alınca neredeyse sıralı olan envanteri O(n) hızda sıralar.
         public static void InsertionSort<T>(T[] array, int count, Comparison<T> compare)
         {
             InsertionSortRange(array, 0, count - 1, compare);
@@ -30,7 +33,8 @@ namespace IronCaravan.Collections
             }
         }
 
-        // Kararlı Birleştirmeli Sıralama (Stable Merge Sort): Her durumda O(n log n); eşitlerde sırayı korur.
+        // 2) Stable Merge Sort: [P] Pazar ekranında Fiyat / Ağırlık / Nadirlik butonları bunu çağırır.
+        // Kararlı (stable) olduğu için eşit fiyatlı malların önceki sırası bozulmaz — her durumda O(n log n).
         public static void MergeSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -71,7 +75,8 @@ namespace IronCaravan.Collections
                 array[idx] = buffer[idx];
         }
 
-        // Melez Hızlı Sıralama (Hybrid Quick Sort): Yerinde O(n log n); küçük parçalarda InsertionSort'a geçer.
+        // 3) Hybrid Quick Sort: [G] Auto-Load (kâr/ton sıralaması) ve 10.000+ satırlık büyük listeler için.
+        // Yerinde (in-place) çalışır, küçük parçalarda (<= 16) InsertionSort'a geçer — ortalama O(n log n).
         public static void HybridQuickSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -132,7 +137,8 @@ namespace IronCaravan.Collections
             array[b] = temp;
         }
 
-        // Bağlı Liste Merge Sort: Diziye kopyalamadan Prev/Next bağlarını yeniden bağlayarak O(n log n) sıralar.
+        // 4) Bağlı Liste Merge Sort: [C] tuşuyla vagonları (TrainChain.AutoArrange) otomatik dizer.
+        // Diziye kopyalama yapmaz; doğrudan vagonların Prev/Next kancalarını yeniden bağlar — O(n log n).
         public static void MergeSortLinkedList<T>(DoublyLinkedList<T> list, Comparison<T> compare)
         {
             if (list == null || list.Count <= 1) return;
@@ -157,7 +163,7 @@ namespace IronCaravan.Collections
             return MergeNodes(left, right, compare);
         }
 
-        // Listeyi yavaş/hızlı işaretçiyle ortadan ikiye böler
+        // Yavaş/hızlı iki işaretçiyle listeyi tam ortadan ikiye böler
         private static DLNode<T> SplitMiddle<T>(DLNode<T> head)
         {
             DLNode<T> slow = head;

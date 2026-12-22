@@ -12,19 +12,19 @@ namespace IronCaravan.Runtime
     public sealed class LocomotiveController : MonoBehaviour
     {
         [Header("Movement & Mass Settings")]
-        [SerializeField] private float baseSpeed = 28f;
-        [SerializeField] private float acceleration = 16f;
-        [SerializeField] private float braking = 38f;
-        [SerializeField] private float reverseBraking = 60f;
-        [SerializeField] private float currentDistance = 0f;
-        [SerializeField] private float wagonSpacing = 4.0f;
-        [SerializeField] private int seatsPerPassengerWagon = 4;
-        [SerializeField] private int cargoCapacityPerWagon = 10;
+        [SerializeField] private float baseSpeed = 28f;          // Lokomotifin boş taban hızı (m/s)
+        [SerializeField] private float acceleration = 16f;       // [W/S] hızlanma ivmesi
+        [SerializeField] private float braking = 38f;            // Tuşu bırakınca yavaşlama freni
+        [SerializeField] private float reverseBraking = 60f;     // Ters yöne basınca ani frenleme
+        [SerializeField] private float currentDistance = 0f;     // Trenin aktif ray üzerindeki mevcut metresi
+        [SerializeField] private float wagonSpacing = 4.0f;      // Her iki vagon arasındaki mesafe (metre)
+        [SerializeField] private int seatsPerPassengerWagon = 4; // Her Yolcu Vagonunun yolcu koltuk kapasitesi
+        [SerializeField] private int cargoCapacityPerWagon = 10; // Her Kargo Vagonunun yük kapasitesi (ton)
 
         [Header("Track & Canyon Bounds")]
-        [SerializeField] private float minDistance = -10f;
-        [SerializeField] private float canyonStopDistance = 56f;
-        [SerializeField] private float maxDistance = 490f;
+        [SerializeField] private float minDistance = -10f;       // Başlangıç istasyonu geri tampon sınırı
+        [SerializeField] private float canyonStopDistance = 56f; // Köprü kurulmadan trenin durduğu uçurum kenarı
+        [SerializeField] private float maxDistance = 490f;       // Ray sonu üst mesafe sınırı
 
         [Header("Wagon Prefabs")]
         [SerializeField] private GameObject cargoWagonPrefab;
@@ -33,7 +33,7 @@ namespace IronCaravan.Runtime
 
         [Header("Camera Settings")]
         [SerializeField] private Camera mainCamera;
-        [SerializeField] private Vector3 cameraOffset = new Vector3(15f, 22f, -15f);
+        [SerializeField] private Vector3 cameraOffset = new Vector3(15f, 22f, -15f); // İzometrik kamera açısı ve yüksekliği
 
         [Header("Cached References")]
         [SerializeField] private Rigidbody rb;
@@ -60,7 +60,7 @@ namespace IronCaravan.Runtime
         private readonly RingBuffer<TimeSnapshot> _timeCompass = new RingBuffer<TimeSnapshot>(500);
         private bool _isRewinding = false;
 
-        // Tuz fırtınası hız eşiği ve 20m ilerideki 3D sığınak durumu
+        // Tuz fırtınasında ilerlemek için gereken minimum hız (m/s); altındaysa [X] ile vagon bırakılır
         public const float StormMinSpeedRequired = 27f;
         private bool _saltStormActive = false;
         private bool _saltStormTriggeredOnRoute = false;
@@ -68,7 +68,7 @@ namespace IronCaravan.Runtime
         private GameObject _stormShelterVisual;
         private bool _hasBoughtFirstPassengerWagon = false;
 
-        // Haydut saldırısında trenin Can Barı & Kaybetme Koşulu (Her Zırhlı Vagon +50 Max HP ekler!)
+        // Trenin can barı ayarları: taban 100 HP + her [3] Zırhlı Vagon için +50 Max HP
         public const int BaseMaxHealth = 100;
         public const int BonusHealthPerArmoredWagon = 50;
         public int MaxHealth => BaseMaxHealth + (ArmoredWagonCount * BonusHealthPerArmoredWagon);

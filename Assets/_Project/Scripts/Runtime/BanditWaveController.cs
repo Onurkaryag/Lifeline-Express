@@ -8,9 +8,9 @@ namespace IronCaravan.Runtime
     // ObjectPool destekli haydut pusularını, MinHeap zamanlamasını ve Zero-GC top nişanını yönetir.
     public sealed class BanditWaveController : MonoBehaviour
     {
-        [SerializeField] private int banditsPerWave = 4;
-        [SerializeField] private int bountyPerBandit = 25;
-        [SerializeField] private float cutCouplingTime = 10f;
+        [SerializeField] private int banditsPerWave = 4;      // Bir haydut dalgasında çıkan başlangıç at arabası sayısı
+        [SerializeField] private int bountyPerBandit = 25;    // Zırhlı topla vurulan her haydut aracından kazanılan Altın
+        [SerializeField] private float cutCouplingTime = 10f; // Haydutların vagon kancasını kesme süresi (saniye)
         [SerializeField] private LocomotiveController locomotive;
         [SerializeField] private GameObject banditPrefab;
 

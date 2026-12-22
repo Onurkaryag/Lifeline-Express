@@ -2,7 +2,9 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Dinamik dizi tabanlı LIFO (son giren ilk çıkar) yığın. Push/Pop/Peek O(1) amortize.
+    // Dinamik dizi tabanlı LIFO (son giren ilk çıkar) yığın.
+    // Oyunda kullanıldığı yerler: Kanyon Editörü Geri/İleri Al (TrackEditHistory), Menü Geçmişi (UIScreenStack),
+    // Nesne Havuzu (ObjectPool) ve Pazar Alım/Satım İptali (MarketBoard).
     public sealed class ArrayStack<T>
     {
         private T[] _items;
@@ -12,6 +14,7 @@ namespace IronCaravan.Collections
         public int Capacity => _items.Length;
         public bool IsEmpty => _count == 0;
 
+        // Başlangıç kapasitesi (varsayılan 16); dolunca Grow() ile 2 katına çıkar
         public ArrayStack(int initialCapacity = 16)
         {
             if (initialCapacity < 1)
@@ -21,7 +24,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // En üste eleman ekler — O(1) amortize
+        // Yığının tepesine yeni eleman koyar — O(1) amortize
         public void Push(T item)
         {
             if (_count == _items.Length)
@@ -31,7 +34,7 @@ namespace IronCaravan.Collections
             _count++;
         }
 
-        // En üstteki elemanı çıkarıp döndürür — O(1)
+        // Yığının tepesindeki en son elemanı çıkarıp döndürür — O(1)
         public T Pop()
         {
             if (_count == 0)
@@ -39,11 +42,11 @@ namespace IronCaravan.Collections
 
             _count--;
             T item = _items[_count];
-            _items[_count] = default; // Referansı temizle (GC için)
+            _items[_count] = default; // Referansı temizleyip bellek sızıntısını önler
             return item;
         }
 
-        // Boşsa hata fırlatmadan false döner — O(1)
+        // Güvenli çekme: yığın boşsa hata fırlatmaz, false döner — O(1)
         public bool TryPop(out T item)
         {
             if (_count == 0)
@@ -58,7 +61,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // En üstteki elemana silmeden bakar — O(1)
+        // En üstteki elemana silmeden bakar (ör. UIScreenStack'te aktif menüyü okurken) — O(1)
         public T Peek()
         {
             if (_count == 0)
@@ -73,7 +76,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // Dizi dolunca kapasiteyi 2 katına çıkarır
+        // Kapasite dolunca diziyi 2 kat büyütür (büyüme çarpanı * 2 buradan değiştirilebilir)
         private void Grow()
         {
             int newCapacity = _items.Length * 2;
