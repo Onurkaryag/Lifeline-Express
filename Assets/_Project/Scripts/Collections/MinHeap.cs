@@ -3,31 +3,20 @@ using System.Collections.Generic;
 
 namespace IronCaravan.Collections
 {
-    /* =========================================================================
-       6. AŞAMA (SPRINT 6) - ÖNCELİK KUYRUĞU (MIN-HEAP WITH DECREASE-KEY)
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 18 ("MinHeap<TItem, TPriority> with decrease-key.
-                        For equal priority, arrival order is the secondary key.")
-       KULLANIM YERLERİ:
-         1) VIP Yolcular (Vali normal sıranın önüne geçer)
-         2) Zamanlanmış Dünya Olayları (Tuz Fırtınası, Haydut Dalgası)
-         3) Dijkstra En Hızlı Rota Algoritması (TryUpdatePriority ile!)
-       PERFORMANS: Push, Pop ve TryUpdatePriority -> O(log n).
-       ========================================================================= */
+    // Binary min-heap with decrease-key support and FIFO tie-breaking for equal priorities.
+    // Push, Pop, and TryUpdatePriority all run in O(log n).
     public sealed class MinHeap<TItem, TPriority> where TPriority : IComparable<TPriority>
     {
         private struct Entry
         {
             public TItem Item;
             public TPriority Priority;
-            public long Sequence; // Slayt 18: Eşit öncelikte geliş sırası ikincil anahtardır!
+            public long Sequence; // Secondary key to preserve arrival order on equal priority
         }
 
         private Entry[] _heap;
         private int _count;
         private long _nextSequence;
-
-        // TryUpdatePriority'nin O(log n) çalışması için her öğenin yığındaki indeksini tutar
         private readonly Dictionary<TItem, int> _indexMap;
 
         public int Count => _count;
@@ -42,9 +31,7 @@ namespace IronCaravan.Collections
             _nextSequence = 0;
         }
 
-        /* ---------------------------------------------------------------------
-           PUSH (O(log n)): Yeni öğeyi önceliğiyle kuyruğa ekler.
-           --------------------------------------------------------------------- */
+        // O(log n)
         public void Push(TItem item, TPriority priority)
         {
             if (_count == _heap.Length)
@@ -61,13 +48,11 @@ namespace IronCaravan.Collections
             SiftUp(idx);
         }
 
-        /* ---------------------------------------------------------------------
-           POP (O(log n)): En küçük önceliğe (en acil) sahip öğeyi çeker.
-           --------------------------------------------------------------------- */
+        // O(log n)
         public TItem Pop()
         {
             if (_count == 0)
-                throw new InvalidOperationException("MinHeap boş!");
+                throw new InvalidOperationException("MinHeap is empty.");
 
             TItem minItem = _heap[0].Item;
             _indexMap.Remove(minItem);
@@ -97,10 +82,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        /* ---------------------------------------------------------------------
-           TRYUPDATEPRIORITY (Slayt 18 - Decrease-Key / O(log n)):
-           Öğe zaten kuyruktaysa önceliğini günceller ve yerini düzeltir.
-           --------------------------------------------------------------------- */
+        // O(log n) decrease-key / priority update using the index map
         public bool TryUpdatePriority(TItem item, TPriority newPriority)
         {
             if (!_indexMap.TryGetValue(item, out int idx))
@@ -158,7 +140,6 @@ namespace IronCaravan.Collections
             }
         }
 
-        // Slayt 18: Öncelik küçük olan önce çıkar; eşitse daha erken gelen (Sequence) önce çıkar!
         private static bool IsHigherPriority(in Entry a, in Entry b)
         {
             int cmp = a.Priority.CompareTo(b.Priority);

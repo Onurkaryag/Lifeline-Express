@@ -7,64 +7,48 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Runtime
 {
-    /* =========================================================================
-       LOKOMOTİF KONTROLCÜSÜ (LOCOMOTIVE CONTROLLER)
-       -------------------------------------------------------------------------
-       MANTIK: Thin MonoBehaviour (İnce köprü). Sadece girdi dinler ve çizim yapar.
-       HESAPLAMA: Tüm kervan ve vagon mantığı saf C# olan TrainChain'de döner.
-       SLAYT REFERANSLARI:
-         - Slayt 8: [SerializeField] private kullanımı ve Awake içinde referans alma.
-         - Slayt 9: Update (Girdi) ve LateUpdate (Vagon/Kamera Çizimi).
-         - Slayt 11: Ağırlık arttıkça trenin yavaşlaması (Mass) ve Yolcu Kapasitesi (Capacity).
-         - Slayt 13: AddLast (1/2), InsertAfter (3), Remove (4/5), Split (Q), Concat (S).
-       ========================================================================= */
+    // Thin MonoBehaviour bridging player input, 3D visuals, and TrainChain simulation.
     [RequireComponent(typeof(Rigidbody))]
     public sealed class LocomotiveController : MonoBehaviour
     {
-        [Header("Hareket ve Ağırlık Ayarları (Slayt 11)")]
-        // [HOCA DEĞİŞTİR DERSE]: Lokomotifin taban hızını ve ivmesini buradan değiştir
-        [SerializeField] private float baseSpeed = 28f;      // 500m büyük harita için seri taban hız
-        [SerializeField] private float acceleration = 16f;   // Seri hızlanma
-        [SerializeField] private float braking = 38f;        // Bırakınca hızlı frenleme
-        [SerializeField] private float reverseBraking = 60f; // Ters yöne basınca ani frenleme
+        [Header("Movement & Mass Settings")]
+        [SerializeField] private float baseSpeed = 28f;
+        [SerializeField] private float acceleration = 16f;
+        [SerializeField] private float braking = 38f;
+        [SerializeField] private float reverseBraking = 60f;
         [SerializeField] private float currentDistance = 0f;
-        [SerializeField] private float wagonSpacing = 4.0f; // Vagonlar arası tam 4 metre
-        // [HOCA DEĞİŞTİR DERSE]: Her yolcu vagonunun koltuk kapasitesi (varsayılan 4)
+        [SerializeField] private float wagonSpacing = 4.0f;
         [SerializeField] private int seatsPerPassengerWagon = 4;
-        // [HOCA DEĞİŞTİR DERSE]: Her kargo vagonunun yük kapasitesi (varsayılan 10 ton)
         [SerializeField] private int cargoCapacityPerWagon = 10;
 
-        [Header("Ray ve Kanyon Sınırları (500m Büyük Hat)")]
+        [Header("Track & Canyon Bounds")]
         [SerializeField] private float minDistance = -10f;
-        [SerializeField] private float canyonStopDistance = 56f; // Köprü yoksa tren burada durur
-        [SerializeField] private float maxDistance = 490f;       // Kömürtepe (5. Şehir) son tamponu
+        [SerializeField] private float canyonStopDistance = 56f;
+        [SerializeField] private float maxDistance = 490f;
 
-        [Header("Vagon Prefab'ları (Slayt 8)")]
+        [Header("Wagon Prefabs")]
         [SerializeField] private GameObject cargoWagonPrefab;
         [SerializeField] private GameObject armoredWagonPrefab;
         [SerializeField] private GameObject passengerWagonPrefab;
 
-        [Header("Kamera Ayarları")]
+        [Header("Camera Settings")]
         [SerializeField] private Camera mainCamera;
         [SerializeField] private Vector3 cameraOffset = new Vector3(15f, 22f, -15f);
 
-        [Header("Önbelleğe Alınan Referanslar")]
+        [Header("Cached References")]
         [SerializeField] private Rigidbody rb;
 
         private TrainChain _trainChain;
 
-        // 3D sahnede kervanla birlikte giden aktif vagonlar
         private readonly List<(DLNode<WagonState> Node, WagonView View)> _activeWagons = new();
-
-        // Haydut saldırısıyla kancası kopup rayda bekleyen vagonlar (Slayt 13: Breakaway)
         private DoublyLinkedList<WagonState> _detachedChain = null;
         private readonly List<(DLNode<WagonState> Node, WagonView View)> _detachedWagons = new();
 
-        private string _statusMessage = "Kervan hazır.";
+        private string _statusMessage = "Caravan ready.";
         private float _verticalInput;
-        private float _currentSpeed = 0f; // Gerçek anlık ivmeli hız
+        private float _currentSpeed = 0f;
 
-        // Slayt 9 & 16: Zaman Pusulası (Time Compass) — 50 Hz x 10 sn = 500 kayıt, struct, Zero-GC!
+        // Zero-GC snapshot struct for 10s rewind (50 Hz x 10s = 500 frames)
         private struct TimeSnapshot
         {
             public float Distance;
@@ -76,7 +60,7 @@ namespace IronCaravan.Runtime
         private readonly RingBuffer<TimeSnapshot> _timeCompass = new RingBuffer<TimeSnapshot>(500);
         private bool _isRewinding = false;
 
-        // Slayt 11, 13 & 18: Canlı Tuz Fırtınası + Hız Eşiği (27 m/s) + 20m İleride 3D Sığınak!
+        // Salt storm speed threshold and nearby 3D shelter state
         public const float StormMinSpeedRequired = 27f;
         private bool _saltStormActive = false;
         private bool _saltStormTriggeredOnRoute = false;
@@ -179,7 +163,7 @@ namespace IronCaravan.Runtime
             {
                 IsGameOver = true;
                 _currentSpeed = 0f;
-                _statusMessage = "KERVAN YOK EDİLDİ! Oyun bitti.";
+                _statusMessage = "CARAVAN STOPPED! Game over.";
             }
         }
 
@@ -206,14 +190,14 @@ namespace IronCaravan.Runtime
                 }
             }
 
-            _statusMessage = $"Makas çevrildi → {TrackEditorController.SelectedCityName}!";
+            _statusMessage = $"Route set -> {TrackEditorController.SelectedCityName}!";
             TrackEditorController.PushBigBanner(
-                $"MAKAS ÇEVRİLDİ! Tren yönü → {TrackEditorController.SelectedCityName.ToUpper()} hattına kilitlendi! [W] ile yola çıkın!",
-                isWarning: false);
+                $"ROUTE SET (Dijkstra): Track switched to {TrackEditorController.SelectedCityName.ToUpper()}! Check [P] Market & guests before driving.",
+                isWarning: false, isSuccess: false, duration: 2.2f);
         }
 
         /* ---------------------------------------------------------------------
-           KARGO KAPASİTESİ (Slayt 11 & 17 - Pazar):
+           Cargo capacity calculated from active Cargo wagons.
            Bağlı her Kargo Vagonu (+10 ton) yük kapasitesi sağlar.
            --------------------------------------------------------------------- */
         public int CargoCapacity
@@ -233,7 +217,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           YOLCU KAPASİTESİ (Slayt 11):
+           Passenger seat capacity calculated from active Passenger wagons.
            Bağlı her Yolcu Vagonu (+4 koltuk) kapasite sağlar.
            --------------------------------------------------------------------- */
         public int PassengerCapacity
@@ -253,7 +237,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           DİNAMİK HIZ HESAPLAMASI (Slayt 11 Ağırlık/Hız Mantığı):
+           Dynamic max speed reduced by attached wagon mass.
            - Kargo / Yolcu vagonu: Her biri hızı 1 düşürür (-1)
            - Zırhlı vagon: Çelik zırhı ağır olduğu için hızı 2 düşürür (-2)
            - TUZ FIRTINASI: Fırtınada ilerlemek için en az 27 m/s hız gerekir!
@@ -350,7 +334,7 @@ namespace IronCaravan.Runtime
             if (_disabledBtnTex != null) Destroy(_disabledBtnTex);
         }
 
-        // Slayt 9 & 16 KURALI: Time Compass her zaman FixedUpdate (50 Hz) içinde kayıt ve geri sarma yapar!
+        // Record and rewind Time Compass snapshots at fixed 50 Hz
         private void FixedUpdate()
         {
             if (TrackEditorController.IsMenuOpen) return;
@@ -364,7 +348,7 @@ namespace IronCaravan.Runtime
                     // Zamanı geri sararken kaybettiğin CAN (HP) da geri gelir!
                     CurrentHealth = Mathf.Clamp(snap.Health, 1, MaxHealth);
 
-                    // Slayt 16: "Even a detached wagon snaps back into place!"
+                    // Restore detached wagons when rewinding past a split
                     if (!snap.WasSplit && IsCaravanSplit)
                     {
                         ForceRecoupleFromTimeCompass();
@@ -392,7 +376,7 @@ namespace IronCaravan.Runtime
             _activeWagons.AddRange(_detachedWagons);
             _detachedWagons.Clear();
             SyncHierarchyOrder();
-            _statusMessage = "⏳ Zaman Pusulası: Kopan vagonlar yerine geri takıldı!";
+            _statusMessage = "⏳ Time Compass (RingBuffer): Detached wagons restored!";
         }
 
         private void Update()
@@ -404,7 +388,7 @@ namespace IronCaravan.Runtime
                 return;
             }
 
-            // Herhangi bir şehre sağ salim ulaşınca tren otomatik tamir edilir (100 HP)!
+            // Herhangi bir şehre sağ salim ulaşınca tren otomatik tamir edilir!
             int nearCityNow = SteppeTrackNetwork.GetNearestCity(transform.position, 15f);
             if (nearCityNow >= 0 && nearCityNow != _lastRepairedCity)
             {
@@ -412,21 +396,21 @@ namespace IronCaravan.Runtime
                 if (CurrentHealth < MaxHealth)
                 {
                     CurrentHealth = MaxHealth;
-                    TrackEditorController.PushBigBanner("✓ ŞEHİR TAMİRATI: Tren zırhı tamamen onarıldı (100/100 HP)!", isSuccess: true, duration: 3.5f);
+                    TrackEditorController.PushBigBanner($"✓ CITY REPAIR: Train armor fully restored ({MaxHealth}/{MaxHealth} HP)!", isSuccess: true, duration: 3.5f);
                 }
             }
 
-            // Slayt 9 kuralı: Klavye girdisi Update içinde okunur
+            // Read player input in Update
             _verticalInput = 0f;
             _isRewinding = false;
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                // Slayt 16: [Left Shift] basılı tut -> Son 10 saniyeyi geriye sar (Time Compass)!
+                // Hold Left Shift to rewind up to 10s via RingBuffer
                 if (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed)
                 {
                     _isRewinding = true;
-                    _statusMessage = $"⏳ GERİ SARILIYOR ({_timeCompass.Count / 50f:F1} sn)";
+                    _statusMessage = $"REWINDING ({_timeCompass.Count / 50f:F1}s)";
                     return;
                 }
 
@@ -453,11 +437,11 @@ namespace IronCaravan.Runtime
                 if (keyboard.digit5Key.wasPressedThisFrame)
                     RemoveArmoredWagonFromMiddleVisual();
 
-                // [C]: Slayt 17 & 21 - Auto-Arrange (LinkedList MergeSort ile vagonları otomatik diz)
+                // [C]: Sort wagons in-place with LinkedList MergeSort
                 if (keyboard.cKey.wasPressedThisFrame)
                     AutoArrangeWagonsVisual();
 
-                // [X]: Slayt 13 - Kancayı Kopar (SplitAfter) -> Fırtınada yükü bırakıp 20m ilerideki Sığınağa ulaş!
+                // [X]: Detach rear wagons (SplitAfter) to shed weight during storms
                 if (keyboard.xKey.wasPressedThisFrame)
                     SplitCaravanVisual();
 
@@ -475,10 +459,10 @@ namespace IronCaravan.Runtime
                     if (_stormShelterVisual != null) _stormShelterVisual.SetActive(false);
 
                     string doneMsg = IsCaravanSplit
-                        ? "✓ SIĞINAĞA ULAŞTIN — FIRTINA DİNDİ! Şimdi [S] ile geri yanaşıp kopan vagonları tekrar bağla ve yola devam et!"
-                        : "✓ SIĞINAĞA ULAŞTIN — FIRTINA DİNDİ! Güvenle yola devam edebilirsin!";
+                        ? "✓ SHELTER REACHED — STORM CLEARED! Reverse with [S] to recouple detached wagons (DoublyLinkedList.Concat)!"
+                        : "✓ SHELTER REACHED — STORM CLEARED! Safe to continue driving!";
                     TrackEditorController.PushBigBanner(doneMsg, isSuccess: true, duration: 5.5f);
-                    _statusMessage = "Sığınağa ulaşıldı, fırtına dindi!";
+                    _statusMessage = "Storm cleared at shelter!";
                 }
             }
             else if (!_saltStormTriggeredOnRoute &&
@@ -498,7 +482,7 @@ namespace IronCaravan.Runtime
                 _verticalInput = 0f;
                 _currentSpeed = 0f;
                 TrackEditorController.PushBigBanner(
-                    "ZORUNLU İLK ADIM: Önce [2] ile 1 Yolcu Vagonu (50 Altın) al! Kargonun yanında yolcu taşımak da +30 Altın kazandırır!",
+                    "REQUIRED STEP 1: Press [2] to attach a Passenger Wagon (50 Gold · DoublyLinkedList.AddLast) first!",
                     isWarning: true);
             }
 
@@ -535,22 +519,22 @@ namespace IronCaravan.Runtime
                         {
                             TrackEditorController.ShowFirstTimeHazardPopup(
                                 "canyon",
-                                "KANYON UÇURUMU — KÖPRÜ YIKIK!",
-                                "<color=#ffdd66><b>Önündeki kanyon köprüsü yıkık olduğu için tren uçurum kenarında durdu!</b></color>\n\n" +
-                                "• <b>Köprü Kur:</b> <b>[K]</b> tuşuna bas veya üstte yanıp sönen <b>[Köprü [K]!]</b> butonuna tıkla, kayaların etrafından ray döşeyip 3D köprüyü kur!\n\n" +
-                                "• <b>Alternatif Rota:</b> İstersen <b>[Harita [M]]</b>'den Tuzovası üzerinden dolanarak da geçebilirsin."
+                                "CANYON GAP — BRIDGE BROKEN! (ArrayStack + BFS)",
+                                "<color=#ffdd66><b>The canyon bridge ahead is destroyed, so the train stopped at the edge!</b></color>\n\n" +
+                                "• <b>Build Bridge ([K]):</b> Press <b>[K]</b> or click <b>[Bridge [K]!]</b> above. Lay tracks around rocks using <b>ArrayStack Undo/Redo [Z/Y]</b> — <b>BFS</b> validates the path!\n\n" +
+                                "• <b>Detour ([M]):</b> Or open the <b>[Map [M]]</b> and reroute via Saltplain with Dijkstra."
                             );
                             TrackEditorController.PushBigBanner(
-                                "KANYON KÖPRÜSÜ YIKIK! [K] tuşuna basın veya üstteki [Köprü [K]!] butonuna tıklayın (ya da [M] ile dolanın)!",
+                                "CANYON BRIDGE BROKEN! Press [K] to open the Track Editor (ArrayStack Undo/Redo + BFS), or detour via [M]!",
                                 isWarning: true);
                         }
                         IsBlockedByCanyon = true;
-                        _statusMessage = "Köprü yıkık! [K] ile kur veya [M] dolan!";
+                        _statusMessage = "Bridge broken! Press [K] or [M]!";
                     }
                     else
                     {
                         IsBlockedByCanyon = false;
-                        _statusMessage = $"{TrackEditorController.SelectedCityName} vardın! [M] ile rota seç.";
+                        _statusMessage = $"Arrived at {TrackEditorController.SelectedCityName}!";
                     }
                 }
                 else
@@ -585,21 +569,21 @@ namespace IronCaravan.Runtime
             // İlk Tuz Fırtınasında oyunu durdurup tam ortada net hayatta kalma rehberi göster!
             TrackEditorController.ShowFirstTimeHazardPopup(
                 "storm",
-                "TUZ FIRTINASI BAŞLADI!",
-                "<color=#ffdd66><b>Şiddetli Tuz Fırtınası bastırdı! Fırtınada ilerlemek için hızın en az 27 m/s olmalı.</b></color>\n\n" +
-                "• <b>Tren Durduysa:</b> Yükün ağırdır! <b>[X]</b> tuşuyla fazlalık arka vagonları koparıp hafifle ve harekete geç.\n\n" +
-                "• <b>Sığınağa Gir:</b> <b>[W]</b> ile 20 metre ilerideki yeşil 3D <b>FIRTINA SIĞINAĞI</b> tüneline gir — girdiğin an fırtına diner!\n\n" +
-                "• <b>Vagonları Geri Al:</b> Fırtına bitince <b>[S]</b> ile geri yanaşıp bıraktığın vagonları tekrar bağla ve devam et!"
+                "SALT STORM! (DoublyLinkedList SplitAfter / Concat)",
+                "<color=#ffdd66><b>A fierce Salt Storm hit! You need at least 27 m/s effective speed to push through.</b></color>\n\n" +
+                "• <b>If Stalled:</b> Your train is too heavy! Press <b>[X]</b> to split rear wagons in <b>O(1) (SplitAfter)</b> and regain speed.\n\n" +
+                "• <b>Enter Shelter:</b> Drive 25m ahead with <b>[W]</b> into the green 3D <b>STORM SHELTER</b> to clear the storm!\n\n" +
+                "• <b>Recouple:</b> Once clear, reverse with <b>[S]</b> to recouple your wagons in <b>O(1) (Concat)</b>!"
             );
 
             if (!CanMoveInStorm)
             {
                 _currentSpeed = 0f;
-                _statusMessage = "FIRTINA! Tren ağır, durdu! [X] ile vagon bırak ve 20m ilerideki SIĞINAĞA gir!";
+                _statusMessage = "STORM STALL! Press [X] to split wagons -> enter Shelter!";
             }
             else
             {
-                _statusMessage = "FIRTINA! Hızın yeterli — 20m ilerideki SIĞINAĞA gir!";
+                _statusMessage = "SALT STORM! Speed OK — drive 25m to the green Shelter!";
             }
         }
 
@@ -649,7 +633,7 @@ namespace IronCaravan.Runtime
             labelObj.transform.localPosition = new Vector3(0f, 5.2f, 0f);
             labelObj.transform.rotation = Quaternion.Euler(36f, -40f, 0f);
             TextMesh tm = labelObj.AddComponent<TextMesh>();
-            tm.text = "FIRTINA SIĞINAĞI";
+            tm.text = "STORM SHELTER";
             tm.fontSize = 54;
             tm.characterSize = 0.14f;
             tm.anchor = TextAnchor.MiddleCenter;
@@ -661,7 +645,7 @@ namespace IronCaravan.Runtime
 
         private void LateUpdate()
         {
-            // Slayt 9 & 13: Lokomotif ve tüm vagonlar kavisli/dallanan 3D ray ağını takip eder!
+            // Sync locomotive and wagon transforms along the active route
             SteppeTrackNetwork.SampleActiveRoute(currentDistance, out Vector3 locoPos, out Quaternion locoRot);
             transform.SetPositionAndRotation(locoPos, locoRot);
 
@@ -693,14 +677,21 @@ namespace IronCaravan.Runtime
             }
         }
 
+        private static string WagonDisplayEn(string internalName)
+        {
+            if (internalName.Contains("Zırhlı")) return "Armored Wagon";
+            if (internalName.Contains("Yolcu"))  return "Passenger Wagon";
+            return "Cargo Wagon";
+        }
+
         private void AttachWagonVisual(GameObject prefabToSpawn, string name)
         {
-            // Dengeli Ekonomi: Kargo = 80 Altın, Yolcu = 50 Altın
             int cost = name.Contains("Yolcu") ? MarketBoard.PassengerWagonCost : MarketBoard.CargoWagonCost;
+            string enName = WagonDisplayEn(name);
             var market = TrackEditorController.SharedMarket;
-            if (market != null && !market.TrySpendGold(cost, name))
+            if (market != null && !market.TrySpendGold(cost, enName))
             {
-                _statusMessage = $"⚠️ Yetersiz Altın! {name} için {cost} Altın gerekir (Mevcut: {market.Gold}).";
+                _statusMessage = $"Not enough Gold! {enName} costs {cost}g (Have: {market.Gold}g).";
                 return;
             }
 
@@ -709,17 +700,16 @@ namespace IronCaravan.Runtime
 
             _activeWagons.Add((node, view));
             SyncHierarchyOrder();
-            _statusMessage = $"{name} alındı (-{cost} Altın, -1 Hız).";
+            _statusMessage = $"{enName} attached (-{cost}g · AddLast).";
         }
 
         private void InsertArmoredWagonInMiddleVisual()
         {
-            // Dengeli Ekonomi: Zırhlı Vagon = 120 Altın
             int cost = MarketBoard.ArmoredWagonCost;
             var market = TrackEditorController.SharedMarket;
-            if (market != null && !market.TrySpendGold(cost, "Zırhlı Vagon"))
+            if (market != null && !market.TrySpendGold(cost, "Armored Wagon"))
             {
-                _statusMessage = $"⚠️ Yetersiz Altın! Zırhlı Vagon {cost} Altın (Mevcut: {market.Gold}).";
+                _statusMessage = $"Not enough Gold! Armored costs {cost}g (Have: {market.Gold}g).";
                 return;
             }
 
@@ -734,22 +724,22 @@ namespace IronCaravan.Runtime
                 _activeWagons.Add((node, view));
 
             SyncHierarchyOrder();
-            // Her yeni Zırhlı Vagon trenin maksimum ve mevcut canını +50 HP artırır!
             CurrentHealth = Mathf.Min(MaxHealth, CurrentHealth + BonusHealthPerArmoredWagon);
-            _statusMessage = $"Zırhlı Vagon takıldı (-{cost} Altın, +{BonusHealthPerArmoredWagon} Max HP → {MaxHealth} HP)!";
+            _statusMessage = $"Armored inserted (-{cost}g · +{BonusHealthPerArmoredWagon} HP)!";
         }
 
         private void RemoveLastWagonVisual()
         {
             if (_activeWagons.Count == 0)
             {
-                _statusMessage = "Silinecek vagon yok.";
+                _statusMessage = "No wagons to detach.";
                 return;
             }
 
             int lastIdx = _activeWagons.Count - 1;
             var lastItem = _activeWagons[lastIdx];
             string removedName = lastItem.Node.Value.Name;
+            string enName = WagonDisplayEn(removedName);
 
             if (_trainChain.RemoveWagon(lastItem.Node))
             {
@@ -757,13 +747,12 @@ namespace IronCaravan.Runtime
                 _activeWagons.RemoveAt(lastIdx);
                 SyncHierarchyOrder();
 
-                // %50 hurda iadesi (al-sat açığı olmasın diye!)
                 int scrap = removedName.Contains("Zırhlı") ? MarketBoard.ArmoredWagonCost / 2
                           : removedName.Contains("Yolcu")  ? MarketBoard.PassengerWagonCost / 2
                           : MarketBoard.CargoWagonCost / 2;
-                TrackEditorController.SharedMarket?.AddGold(scrap, $"{removedName} hurda");
+                TrackEditorController.SharedMarket?.AddGold(scrap, $"{enName} scrap");
                 CurrentHealth = Mathf.Min(CurrentHealth, MaxHealth);
-                _statusMessage = $"{removedName} söküldü (+{scrap} Altın hurda iadesi).";
+                _statusMessage = $"{enName} removed (+{scrap}g scrap).";
             }
         }
 
@@ -781,7 +770,7 @@ namespace IronCaravan.Runtime
 
             if (armoredIndex == -1)
             {
-                _statusMessage = "Arada Zırhlı Vagon yok.";
+                _statusMessage = "No Armored Wagon in middle.";
                 return;
             }
 
@@ -793,9 +782,9 @@ namespace IronCaravan.Runtime
                 SyncHierarchyOrder();
 
                 int scrap = MarketBoard.ArmoredWagonCost / 2;
-                TrackEditorController.SharedMarket?.AddGold(scrap, "Zırhlı Vagon hurda");
+                TrackEditorController.SharedMarket?.AddGold(scrap, "Armored Wagon scrap");
                 CurrentHealth = Mathf.Min(CurrentHealth, MaxHealth);
-                _statusMessage = $"Aradaki Zırhlı Vagon söküldü (+{scrap} Altın, +2 Hız, Max HP: {MaxHealth}).";
+                _statusMessage = $"Armored removed (+{scrap}g · Max HP: {MaxHealth}).";
             }
         }
 
@@ -803,13 +792,13 @@ namespace IronCaravan.Runtime
         {
             if (IsCaravanSplit)
             {
-                _statusMessage = "Rayda kopan vagonlar var! [S] ile geri yanaşın.";
+                _statusMessage = "Wagons detached! Reverse with [S] to recouple.";
                 return;
             }
 
             if (_activeWagons.Count == 0)
             {
-                _statusMessage = "Kopacak vagon yok.";
+                _statusMessage = "No wagons to split.";
                 return;
             }
 
@@ -825,22 +814,20 @@ namespace IronCaravan.Runtime
                 _detachedWagons.Insert(0, detachedItem);
             }
 
-            _statusMessage = $"⚠️ Kanca kesildi! Hız {EffectiveSpeed:F0} m/s oldu. [S] ile geri dönün!";
+            _statusMessage = $"SplitAfter O(1)! Speed {EffectiveSpeed:F0} m/s. [S] to recouple.";
         }
 
-        // Slayt 17 & 21: Auto-Arrange - LinkedList üzerinde kopyalama yapmadan vagonları sıralar!
+        // Auto-Arrange wagons via in-place LinkedList MergeSort
         private void AutoArrangeWagonsVisual()
         {
             if (_activeWagons.Count <= 1)
             {
-                _statusMessage = "Düzenlemek için en az 2 vagon olmalı.";
+                _statusMessage = "Need at least 2 wagons to sort.";
                 return;
             }
 
-            // Saf C# LinkedList MergeSort çalıştır (Zırhlı -> Yolcu -> Kargo)
             _trainChain.AutoArrange();
 
-            // Görsel listesini yeni bağlı liste sırasına göre eşleştir (Destroy/Instantiate yok!)
             var reordered = new List<(DLNode<WagonState> Node, WagonView View)>(_activeWagons.Count);
             for (var curr = _trainChain.Chain.Head.Next; curr != null; curr = curr.Next)
             {
@@ -857,7 +844,7 @@ namespace IronCaravan.Runtime
             _activeWagons.Clear();
             _activeWagons.AddRange(reordered);
             SyncHierarchyOrder();
-            _statusMessage = "🔄 Auto-Arrange tamamlandı (Zırhlı → Yolcu → Kargo)!";
+            _statusMessage = "LinkedList MergeSort: Armored -> Guest -> Cargo!";
         }
 
         private void CheckRecoupleCondition()
@@ -876,7 +863,7 @@ namespace IronCaravan.Runtime
                 _detachedWagons.Clear();
 
                 SyncHierarchyOrder();
-                _statusMessage = "🎉 Vagonlar tekrar kenetlendi!";
+                _statusMessage = "Wagons recoupled (Concat O(1))!";
             }
         }
 
@@ -982,25 +969,25 @@ namespace IronCaravan.Runtime
 
                 DrawHudBox(new Rect(x, y, w, h));
 
-                GUI.Label(new Rect(x + 14, y + 8, w - 28, 26), "KONTROLLER", _headerStyle);
+                GUI.Label(new Rect(x + 14, y + 8, w - 28, 26), "CONTROLS", _headerStyle);
 
                 if (_isRewinding)
-                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), "<color=#66ffcc><b>ZAMAN PUSULASI (Geri Sarıyor!)</b></color>", _textStyle);
+                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), "<color=#66ffcc><b>TIME COMPASS (RingBuffer Rewind!)</b></color>", _textStyle);
                 else if (_saltStormActive)
-                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), $"<color=#ffdd55><b>FIRTINA! Sığınak: {DistanceToStormShelter:F0}m ([X] Kopar)</b></color>", _textStyle);
+                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), $"<color=#ffdd55><b>STORM! Shelter: {DistanceToStormShelter:F0}m ([X] Split)</b></color>", _textStyle);
                 else if (IsCaravanSplit)
-                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), "<color=#ff6666><b>KOPAN VAGON VAR! [S] veya [Shift]!</b></color>", _textStyle);
+                    GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), "<color=#ff6666><b>WAGONS SPLIT! Press [S] or [Shift]!</b></color>", _textStyle);
                 else
                     GUI.Label(new Rect(x + 14, y + 36, w - 28, 24), $"<color=#aaddff>{_statusMessage}</color>", _textStyle);
 
-                GUI.Label(new Rect(x + 14, y + 66, w - 28, 24), "<b>[W / S]</b>  İleri / Geri Sür", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 90, w - 28, 24), "<b>[1]</b>  Kargo Vagonu (80 Altın · 10t)", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 114, w - 28, 24), "<b>[2]</b>  Yolcu Vagonu (50 Altın · 4 Koltuk)", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 138, w - 28, 24), "<b>[3]</b>  Zırhlı Vagon (120 Altın · +50 HP & Top)", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 162, w - 28, 24), "<b>[4 / 5]</b>  Vagon Sök   |   <b>[X]</b>  Vagon Kopar", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 186, w - 28, 24), "<b>[E / F]</b>  Yolcu Çağır / İndir-Bindir", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 210, w - 28, 24), "<b>[Q]</b> Haydut  ·  <b>[T]</b> Fırtına  ·  <b>[C]</b> Diz", _textStyle);
-                GUI.Label(new Rect(x + 14, y + 234, w - 28, 24), "<b>[Shift]</b> <color=#66ffcc><b>10 sn Geri Sar</b></color>  ·  <b>[M]</b> <color=#88ff99><b>Harita</b></color>", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 66, w - 28, 24), "<b>[W / S]</b>  Drive Forward / Reverse", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 90, w - 28, 24), "<b>[1]</b>  Cargo Wagon (80 Gold · 10t)", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 114, w - 28, 24), "<b>[2]</b>  Passenger Wagon (50 Gold · 4 Seats)", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 138, w - 28, 24), "<b>[3]</b>  Armored Wagon (120g · +50 HP & Gun)", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 162, w - 28, 24), "<b>[4 / 5]</b>  Detach   |   <b>[X]</b>  Split O(1)", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 186, w - 28, 24), "<b>[E / F]</b>  Call / Board-Drop Guests", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 210, w - 28, 24), "<b>[Q]</b> Bandits  ·  <b>[T]</b> Storm  ·  <b>[C]</b> Sort", _textStyle);
+                GUI.Label(new Rect(x + 14, y + 234, w - 28, 24), "<b>[Shift]</b> <color=#66ffcc><b>10s Rewind</b></color>  ·  <b>[M]</b> <color=#88ff99><b>Map</b></color>", _textStyle);
             }
 
             // ALT ORTA: CANLI ROTA İLERLEME ÇUBUĞU + HIZ GÖSTERGESİ
@@ -1016,16 +1003,15 @@ namespace IronCaravan.Runtime
 
             DrawHudBox(new Rect(bx, by, barW, barH));
 
-            // 1. ÜST KISIM: [M] HARİTASINDAN SEÇİLEN HEDEF ŞEHRE KALAN YOL & CANLI KONUM!
             string targetName = TrackEditorController.SelectedCityName;
             float totalLen = Mathf.Max(1f, SteppeTrackNetwork.TotalRouteLength);
             int remaining = Mathf.Max(0, Mathf.RoundToInt(totalLen - currentDistance));
             float routeProgress = Mathf.Clamp01(currentDistance / totalLen);
 
             int nearCity = SteppeTrackNetwork.GetNearestCity(transform.position, 15f);
-            string hereText = nearCity >= 0 ? SteppeTrackNetwork.CityNames[nearCity] : "Bozkır Yolu";
-            string dirHint = remaining <= 6 ? "✅ HEDEFE VARDINIZ!" : $"Kalan: <b>{remaining} m</b>";
-            string routeInfo = $"🗺️ <b>{hereText}</b>  →  <color=#88ff99><b>{targetName}</b></color>  ({dirHint})";
+            string hereText = nearCity >= 0 ? SteppeTrackNetwork.CityNames[nearCity] : "Steppe Railway";
+            string dirHint = remaining <= 6 ? "ARRIVED!" : $"Remaining: <b>{remaining} m</b>";
+            string routeInfo = $"<b>{hereText}</b>  ->  <color=#88ff99><b>{targetName}</b></color>  ({dirHint})";
 
             GUI.Label(new Rect(bx + 12, by + 6, barW - 24, 24), routeInfo, _speedTextStyle);
 
@@ -1033,13 +1019,12 @@ namespace IronCaravan.Runtime
             GUI.DrawTexture(routeBg, _barBgTex);
             GUI.DrawTexture(new Rect(routeBg.x, routeBg.y, routeBg.width * routeProgress, routeBg.height), _barFillTex);
 
-            // 2. ALT KISIM: CANLI HIZ GÖSTERGESİ ÇUBUĞU
             float absSpeed = Mathf.Abs(_currentSpeed);
             float speedRatio = Mathf.Clamp01(absSpeed / baseSpeed);
-            string dir = _currentSpeed > 0.2f ? "▶ İLERİ" : _currentSpeed < -0.2f ? "◀ GERİ" : "■ DURDU";
+            string dir = _currentSpeed > 0.2f ? "▶ FORWARD" : _currentSpeed < -0.2f ? "◀ REVERSE" : "■ STOPPED";
 
             GUI.Label(new Rect(bx + 12, by + 52, barW - 24, 24),
-                $"🚂 <b>HIZ: {absSpeed:F0} / {EffectiveSpeed:F0} m/s</b>   <color=#ffdd66>({dir})</color>",
+                $"<b>SPEED: {absSpeed:F0} / {EffectiveSpeed:F0} m/s</b>   <color=#ffdd66>({dir})</color>",
                 _speedTextStyle);
 
             Rect speedBg = new Rect(bx + 20, by + 80, barW - 40, 14);
@@ -1058,28 +1043,26 @@ namespace IronCaravan.Runtime
 
             DrawHudBox(new Rect(x, y, w, h));
 
-            GUI.Label(new Rect(x + 20f, y + 22f, w - 40f, 44f), "OYUN BİTTİ — KERVAN DURDURULDU!", _gameOverTitleStyle);
+            GUI.Label(new Rect(x + 20f, y + 22f, w - 40f, 44f), "GAME OVER — CARAVAN STOPPED!", _gameOverTitleStyle);
             GUI.Label(new Rect(x + 26f, y + 74f, w - 52f, 64f),
-                $"<color=#ffddaa>Haydutların ateşi trenin zırhını parçaladı (0 / {MaxHealth} HP)!</color>\n" +
-                "<color=#aaddff>İpucu: <b>[3] Zırhlı Vagon (+50 HP)</b> alıp at arabalarına fareyle tıklayarak ateş et!</color>",
+                $"<color=#ffddaa>Bandit fire destroyed your train's armor (0 / {MaxHealth} HP)!</color>\n" +
+                "<color=#aaddff>Tip: Attach <b>[3] Armored Wagons (+50 HP)</b> & click raiders, or hold <b>[Shift]</b> to rewind!</color>",
                 _speedTextStyle);
 
-            // ÖNCEKİ ŞEHİRDEN HİÇBİR ŞEY KAYBETMEDEN DEVAM ET!
             Rect rescueRect = new Rect(x + 65f, y + 152f, w - 130f, 54f);
             GUI.DrawTexture(rescueRect, _borderGoldTex);
             GUI.DrawTexture(new Rect(rescueRect.x + 2f, rescueRect.y + 2f, rescueRect.width - 4f, rescueRect.height - 4f), _rescueBtnTex);
-            GUI.Label(rescueRect, $"<size=16><b>ÖNCEKİ ŞEHİRDEN DEVAM ET ({MaxHealth} HP · Kayıpsız!)</b></size>", _speedTextStyle);
+            GUI.Label(rescueRect, $"<size=16><b>CONTINUE FROM PREVIOUS CITY ({MaxHealth} HP · No Loss!)</b></size>", _speedTextStyle);
 
             if (GUI.Button(rescueRect, GUIContent.none, GUIStyle.none))
             {
                 RescueToPreviousCity();
             }
 
-            // SEÇENEK 2: SIFIRDAN YENİDEN BAŞLA
             Rect btnRect = new Rect(x + 165f, y + 224f, w - 330f, 48f);
             GUI.DrawTexture(btnRect, _borderGoldTex);
             GUI.DrawTexture(new Rect(btnRect.x + 2f, btnRect.y + 2f, btnRect.width - 4f, btnRect.height - 4f), _restartBtnTex);
-            GUI.Label(btnRect, "<size=16><b>↻  SIFIRDAN YENİDEN BAŞLA</b></size>", _speedTextStyle);
+            GUI.Label(btnRect, "<size=16><b>↻  RESTART FROM SCRATCH</b></size>", _speedTextStyle);
 
             if (GUI.Button(btnRect, GUIContent.none, GUIStyle.none))
             {
@@ -1101,9 +1084,9 @@ namespace IronCaravan.Runtime
             SteppeTrackNetwork.SampleActiveRoute(0f, out Vector3 pos, out Quaternion rot);
             transform.SetPositionAndRotation(pos, rot);
             RouteChangeCounter++;
-            _statusMessage = $"Önceki şehre döndün ({MaxHealth} HP)!";
+            _statusMessage = $"Returned to previous city ({MaxHealth} HP)!";
             TrackEditorController.PushBigBanner(
-                $"✓ ÖNCEKİ ŞEHRE DÖNÜLDÜ: Hiçbir şey kaybetmedin — trenin tamir edildi ({MaxHealth}/{MaxHealth} HP)!",
+                $"✓ RETURNED TO PREVIOUS CITY: No cargo lost — train repaired ({MaxHealth}/{MaxHealth} HP)!",
                 isWarning: false, isSuccess: true, duration: 3.8f);
         }
     }

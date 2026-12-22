@@ -2,43 +2,30 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    /* =========================================================================
-       5. & 6. AŞAMA - 5 ŞEHİRLİ DENGELİ PAZAR, DİNAMİK NADİRLİK, TEK TEK SATIŞ
-                       VE TÜM 5 ŞEHRİN SİPARİŞ GÖREVLERİ
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 3 (Şehirleri canlandırma), Slayt 4 (Market),
-                        Slayt 6 (MarketBoard) ve Slayt 17 (4 Sıralama).
-       5 ŞEHİRLİ EKONOMİ (Tüm sayılar tam sayı):
-         - 0: Değirmenköy -> Gıda ucuz  | Görev: Maden Paketi (Kömür, Bakır, Demir)
-         - 1: Demirkaya   -> Maden ucuz | Görev: Gıda Paketi  (Buğday, Tuz, Baharat)
-         - 2: Tuzovası    -> Tuz/Kömür/Bakır ucuz | Görev: İnşa Paketi (Buğday, Demir)
-         - 3: İpekhan     -> Baharat/Buğday/Bakır | Görev: Kervan Paketi (Tuz, Kömür)
-         - 4: Kömürtepe   -> Kömür/Demir/Tuz ucuz | Görev: Sanayi Paketi (Baharat, Bakır)
-       ========================================================================= */
-
+    // 5-city trade economy, dynamic rarity, order progression, and undo stacks.
     public enum GoodCategory
     {
-        Gida,  // Buğday, Tuz, Baharat
-        Maden  // Kömür, Bakır, Demir
+        Gida,
+        Maden
     }
 
     public enum CityId
     {
-        Degirmenkoy = 0, // Tarım & Yel Değirmeni
-        Demirkaya   = 1, // Demir & Dökümhane
-        Tuzovasi    = 2, // Tuz Havuzları & Depo
-        Ipekhan     = 3, // İpek & Altın Kervansaray
-        Komurtepe   = 4  // Kömür Siloları & Sanayi
+        Degirmenkoy = 0, // Millhaven
+        Demirkaya   = 1, // Ironrock
+        Tuzovasi    = 2, // Saltplain
+        Ipekhan     = 3, // Silkkeep
+        Komurtepe   = 4  // Coalpeak
     }
 
     public struct MarketGood
     {
         public string Name;
         public GoodCategory Category;
-        public int BasePrice;    // Üretildiği şehirdeki ucuz fiyat (Altın - tam sayı)
-        public int Weight;       // Ağırlık (Ton - tam sayı)
-        public int Rarity;       // Temel nadirlik derecesi (1..3)
-        public CityId PurchasedAt; // Hangi şehirde satın alındı? (Aynı şehirde al-sat görev hilesini engeller!)
+        public int BasePrice;
+        public int Weight;
+        public int Rarity;
+        public CityId PurchasedAt; // Tracks origin city to prevent same-city buy/sell loops
 
         public MarketGood(string name, GoodCategory category, int basePrice, int weight, int rarity, CityId purchasedAt = CityId.Degirmenkoy)
         {
@@ -64,12 +51,11 @@ namespace IronCaravan.Simulation
 
         private struct SaleRecord
         {
-            public MarketGood Item; // Geldiği orijinal şehir (PurchasedAt) korunur!
+            public MarketGood Item;
             public CityId SoldAt;
             public int EarnedGold;
         }
 
-        // [HOCA DEĞİŞTİR DERSE]: Vagon fiyatları ve görev ödülü sabitleri (tam sayı)
         public const int PassengerWagonCost = 50;
         public const int CargoWagonCost = 80;
         public const int ArmoredWagonCost = 120;
@@ -83,9 +69,8 @@ namespace IronCaravan.Simulation
         private readonly MarketGood[] _inventory = new MarketGood[128];
         private int _inventoryCount = 0;
 
-        // Yanlışlıkla alınan ürünü kuruşu kuruşuna iade etmek için kendi ArrayStack'imiz
+        // Custom ArrayStack instances for refunding purchases and undoing sales
         private readonly ArrayStack<PurchaseRecord> _purchaseHistory = new ArrayStack<PurchaseRecord>(128);
-        // Görevi almadan yanlışlıkla satılan başka şehir mallarını sattığın kadar geri almak için ArrayStack!
         private readonly ArrayStack<SaleRecord> _saleHistory = new ArrayStack<SaleRecord>(128);
 
         // Sol alttaki Kasa kutusunda son 4 altın hareketini göstermek için sabit dizi (Zero-GC)
@@ -375,9 +360,7 @@ namespace IronCaravan.Simulation
             return good.Rarity == 1 ? 2 : 3;
         }
 
-        /* ---------------------------------------------------------------------
-           SLAYT 17: PAZAR TABLOSU SIRALAMALARI -> MERGE SORT (Kararlı / Stable)
-           --------------------------------------------------------------------- */
+        // Stable MergeSort for market table columns (O(n log n))
         public void SortByPrice(CityId city)
         {
             CustomSorts.MergeSort(_marketItems, _marketCount, (a, b) => GetPriceAt(a, city).CompareTo(GetPriceAt(b, city)));
@@ -393,9 +376,7 @@ namespace IronCaravan.Simulation
             CustomSorts.MergeSort(_marketItems, _marketCount, (a, b) => GetRarityAt(b, city).CompareTo(GetRarityAt(a, city)));
         }
 
-        /* ---------------------------------------------------------------------
-           SLAYT 17: ENVANTERE TEK TEK MAL EKLEME -> INSERTION SORT (O(n))
-           --------------------------------------------------------------------- */
+        // Maintains sorted inventory using InsertionSort (O(n) on nearly-sorted array)
         public bool BuyGood(int marketIndex, int maxCargoWeight, CityId city)
         {
             if (marketIndex < 0 || marketIndex >= _marketCount) return false;
@@ -520,10 +501,7 @@ namespace IronCaravan.Simulation
             return true;
         }
 
-        /* ---------------------------------------------------------------------
-           SLAYT 17: AUTO-LOAD (Greedy) -> Bulunulan şehirde UCUZ olan en kârlı
-           ürünleri HybridQuickSort ile sıralayıp otomatik yükler!
-           --------------------------------------------------------------------- */
+        // Ranks locally cheap goods by value-per-weight using HybridQuickSort and loads greedily
         public int AutoLoadGreedy(int maxCargoWeight, CityId city)
         {
             MarketGood[] ranked = new MarketGood[_marketCount];

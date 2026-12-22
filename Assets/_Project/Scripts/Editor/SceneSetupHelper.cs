@@ -482,7 +482,7 @@ namespace IronCaravan.Editor
             Vector3 c = SteppeTrackNetwork.CityPositions[0];
             GameObject root = new GameObject("City0_Degirmenkoy");
             root.transform.parent = parent;
-            BuildCityPlatformAndSign(root.transform, 0, "DEĞİRMENKÖY", "[Gıda & Yel Değirmeni]", new Color(1f, 0.90f, 0.40f), matStone, matWood, matRoof, matSignBg);
+            BuildCityPlatformAndSign(root.transform, 0, "MILLHAVEN", "[Food & Windmill]", new Color(1f, 0.90f, 0.40f), matStone, matWood, matRoof, matSignBg);
 
             // 1. KUZEYBATI KÖY MERKEZİ (Tamamen rayların arkasında -> kamerayı asla kapatmaz!)
             BuildVillageHouse(root.transform, "BakeryHouse",  c + new Vector3(-11f, 0f, 15f), 140f, 3.6f, matTown);
@@ -552,7 +552,7 @@ namespace IronCaravan.Editor
             Vector3 c = SteppeTrackNetwork.CityPositions[1];
             GameObject root = new GameObject("City1_Demirkaya");
             root.transform.parent = parent;
-            BuildCityPlatformAndSign(root.transform, 1, "DEMİRKAYA", "[Demir & Maden Ocağı]", new Color(1f, 0.62f, 0.38f), matStone, matWood, matRoof, matSignBg);
+            BuildCityPlatformAndSign(root.transform, 1, "IRONROCK", "[Iron & Mine]", new Color(1f, 0.62f, 0.38f), matStone, matWood, matRoof, matSignBg);
 
             // Güneybatı (-142° güvenli sektör): Maden Mağarası, Madenci Evleri & Kayalar
             BuildVillageHouse(root.transform, "ForgeHouse",  c + new Vector3(-15f, 0f, -15f), 45f, 3.8f, matTown);
@@ -576,7 +576,7 @@ namespace IronCaravan.Editor
             Vector3 c = SteppeTrackNetwork.CityPositions[2];
             GameObject root = new GameObject("City2_Tuzovasi");
             root.transform.parent = parent;
-            BuildCityPlatformAndSign(root.transform, 2, "TUZOVASI", "[Tuz Havuzları & Kamp]", new Color(0.75f, 0.96f, 1f), matSalt, matWood, matCityRoof, matSignBg);
+            BuildCityPlatformAndSign(root.transform, 2, "SALTPLAIN", "[Salt Pools & Camp]", new Color(0.75f, 0.96f, 1f), matSalt, matWood, matCityRoof, matSignBg);
 
             // Tuz Ambarı Evi + Beyaz Tuz Kayaları & Obeliskleri
             BuildVillageHouse(root.transform, "SaltKeeperHouse", c + new Vector3(-17f, 0f, -13f), 65f, 3.6f, matTown);
@@ -601,7 +601,7 @@ namespace IronCaravan.Editor
             Vector3 c = SteppeTrackNetwork.CityPositions[3];
             GameObject root = new GameObject("City3_Ipekhan");
             root.transform.parent = parent;
-            BuildCityPlatformAndSign(root.transform, 3, "İPEKHAN", "[Kubbeli Kervansaray]", new Color(1f, 0.84f, 0.30f), matStone, matWood, matSilk, matSignBg);
+            BuildCityPlatformAndSign(root.transform, 3, "SILKKEEP", "[Domed Caravanserai]", new Color(1f, 0.84f, 0.30f), matStone, matWood, matSilk, matSignBg);
 
             Vector3 han = c + new Vector3(-26f, 0f, 16f);
             SpawnWorldProp(root.transform, "HanGate",     ModelsRoot + "/Castle/gate.fbx",   han + new Vector3(6f,  0f, 0f),  7.5f, -90f, matCastle, null);
@@ -635,7 +635,7 @@ namespace IronCaravan.Editor
             Vector3 c = SteppeTrackNetwork.CityPositions[4];
             GameObject root = new GameObject("City4_Komurtepe");
             root.transform.parent = parent;
-            BuildCityPlatformAndSign(root.transform, 4, "KÖMÜRTEPE", "[Kömür Siloları & Sanayi]", new Color(0.86f, 0.88f, 0.94f), matCoal, matWood, matBandit, matSignBg);
+            BuildCityPlatformAndSign(root.transform, 4, "COALPEAK", "[Coal Silos & Industry]", new Color(0.86f, 0.88f, 0.94f), matCoal, matWood, matBandit, matSignBg);
 
             Vector3 basePos = c + new Vector3(6f, 0f, 26f);
             BuildVillageHouse(root.transform, "CoalOffice", basePos + new Vector3(-11f, 0f, -4f), 160f, 3.8f, matTown);

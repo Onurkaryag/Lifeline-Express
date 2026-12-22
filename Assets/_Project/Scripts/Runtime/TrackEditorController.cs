@@ -4,17 +4,7 @@ using IronCaravan.Simulation;
 
 namespace IronCaravan.Runtime
 {
-    /* =========================================================================
-       4., 5. & 6. AŞAMA - MENÜ YIĞINI, 5 ŞEHİRLİ PAZAR & GÖREVLER,
-                           KANYON RAY EDİTÖRÜ VE GÖRSEL [M] HARİTASI
-       -------------------------------------------------------------------------
-       SLAYT REFERANSLARI:
-         - Slayt 15: TrackEditHistory (Çift ArrayStack Undo/Redo), UIScreenStack
-         - Slayt 17: MarketBoard (MergeSort / InsertionSort / HybridQuickSort)
-         - Slayt 18: 5 Şehirli Dijkstra + BFS Görsel Harita & VIP MinHeap
-       NOT: Unity 6'da GUIStyle arka plan/metin rengi sorunlarını sıfırlamak için
-            tüm paneller ve butonlar doğrudan GUI.DrawTexture + saf GUIStyle ile çizilir.
-       ========================================================================= */
+    // Handles HUD overlays, UIScreenStack navigation, 5-city market, canyon bridge editor, and route map.
     public sealed class TrackEditorController : MonoBehaviour
     {
         private static bool _isScreenStackOpen = false;
@@ -33,7 +23,7 @@ namespace IronCaravan.Runtime
         public static bool IsCanyonBridgeBuilt => _bridgesBuilt[0];
         public static bool IsBridgeBuilt(int canyonIndex) => canyonIndex >= 0 && canyonIndex < _bridgesBuilt.Length && _bridgesBuilt[canyonIndex];
         public static MarketBoard SharedMarket { get; private set; }
-        public static string SelectedCityName { get; private set; } = "Demirkaya";
+        public static string SelectedCityName { get; private set; } = "Ironrock";
         public static float SelectedCityDistance { get; private set; } = 100f;
 
         // İlk kez Haydut / Fırtına / Kanyon engeli geldiğinde oyunu durdurup tam ortada net bilgi verir!
@@ -70,11 +60,11 @@ namespace IronCaravan.Runtime
         [SerializeField] private GameObject canyonBridgeVisual;
         [SerializeField] private GameObject northCanyonBridgeVisual;
 
-        private const string ScreenMain   = "Ana Menü";
-        private const string ScreenCanyon = "Kanyon Ray Editörü";
-        private const string ScreenHelp   = "Kontroller & Yardım";
-        private const string ScreenMarket = "Pazar & 5 Şehir Görevi";
-        private const string ScreenMap    = "5 Şehirli Bozkır Haritası";
+        private const string ScreenMain   = "Main Menu";
+        private const string ScreenCanyon = "Canyon Track Editor";
+        private const string ScreenHelp   = "Controls & Help";
+        private const string ScreenMarket = "Market & 5 City Orders";
+        private const string ScreenMap    = "5-City Steppe Map";
 
         // Saf C# simülasyon yapılarımız (2 ayrı Kanyon Bulmacası + kendi Undo/Redo yığınları!)
         private TrackGrid[] _canyonGrids;
@@ -86,14 +76,14 @@ namespace IronCaravan.Runtime
         private MarketBoard _market;
         private LocomotiveController _locomotive;
 
-        // Slayt 18: 5 Şehirli Harita (Akıllı Rota: Dijkstra + BFS)
+        // 5-city graph for Dijkstra and BFS route planning
         private RailGraph _steppeMap;
         private int _mapStartCity = 0;
         private int _mapGoalCity = 1;
         private bool _isSaltStormOnDirectLine = false;
         private RouteResult _dijkstraRoute;
         private RouteResult _bfsRoute;
-        private string _mapSwitchFeedback = "Gitmek istediğin şehrin sembolüne tıkla — makas o yöne çevrilir!";
+        private string _mapSwitchFeedback = "Click any city icon to switch tracks (Dijkstra + MinHeap shortest path)!";
         private int _lastArrivedCity = 0;
         private int _soldAtCityVisit = -1; // Bu şehir ziyaretinde en az 1 mal satıldıysa "2. MAL SAT" adımını geç!
         // 7 Adımlı Sıralı Başlangıç Rehberi (0..6 eğitim, 7 = tamamlandı!)
@@ -101,15 +91,15 @@ namespace IronCaravan.Runtime
 
         // Pazar tablosu seçimi ve dikkat çekici yanıp sönen geri bildirim
         private int _selectedMarketRow = 0;
-        private string _marketSortMode = "Varsayılan";
-        private string _marketFeedback = "Yeşil (UCUZ) ürünleri alıp pahalı olan şehre götürün ve görevleri tamamlayın!";
+        private string _marketSortMode = "Default";
+        private string _marketFeedback = "Buy CHEAP (green) local goods and sell them for 2x profit to revive all 5 cities!";
         private bool _marketFeedbackIsAlert = false;
         private float _marketAlertTimer = 0f;
 
         // Kanyon haritasında seçili kare koordinatı
         private int _cursorX = 1;
         private int _cursorY = 2;
-        private string _editorFeedback = "Kayaların etrafından ray döşeyip Hedef Şehre ulaşın!";
+        private string _editorFeedback = "Click empty tiles around rocks to build tracks (ArrayStack Undo/Redo + BFS)!";
 
         // Zero-GC sabit dokular (Awake içinde 1 kez oluşturulur)
         private Texture2D _dimBgTex;
@@ -173,7 +163,7 @@ namespace IronCaravan.Runtime
         {
             // Oyun her başladığında tüm static harita ve bildirim durumunu Değirmenköy'e sıfırla!
             SteppeTrackNetwork.ResetToDefaultRoute();
-            SelectedCityName = "Demirkaya";
+            SelectedCityName = SteppeTrackNetwork.CityNames[1];
             SelectedCityDistance = SteppeTrackNetwork.TotalRouteLength;
             _mapStartCity = 0;
             _mapGoalCity = 1;
@@ -341,7 +331,7 @@ namespace IronCaravan.Runtime
                     if (openedCount > 0)
                     {
                         PushBigBanner(
-                            $"YENİ ŞEHİR GÖREVİ AÇILDI! {MarketBoard.GetCityName(newlyOpened)} siparişi artık üstteki [PAZAR] menüsünde açık!",
+                            $"NEW CITY ORDER UNLOCKED! {CityEn(newlyOpened)} order is now available in [Market [P]]!",
                             isWarning: false);
                     }
                 }
@@ -445,7 +435,7 @@ namespace IronCaravan.Runtime
             _dijkstraRoute = RoutePlanner.FindFastestRouteDijkstra(_steppeMap, _mapStartCity, _mapGoalCity);
             _bfsRoute = RoutePlanner.FindFewestHopsBFS(_steppeMap, _mapStartCity, _mapGoalCity);
 
-            SelectedCityName = _steppeMap.StationNames[_mapGoalCity];
+            SelectedCityName = SteppeTrackNetwork.CityNames[_mapGoalCity];
             SelectedCityDistance = SteppeTrackNetwork.TotalRouteLength;
 
             if (applyToTrain && _dijkstraRoute != null && _dijkstraRoute.Found && _dijkstraRoute.Path.Length >= 2)
@@ -477,20 +467,20 @@ namespace IronCaravan.Runtime
             if (keyboard.digit1Key.wasPressedThisFrame)
             {
                 _market.SortByPrice(city);
-                _marketSortMode = "Fiyat";
-                _marketFeedback = "Tablo Fiyata göre MergeSort ile sıralandı.";
+                _marketSortMode = "Price";
+                _marketFeedback = "Sorted by Price using stable custom MergeSort O(n log n).";
             }
             else if (keyboard.digit2Key.wasPressedThisFrame)
             {
                 _market.SortByWeight();
-                _marketSortMode = "Ağırlık";
-                _marketFeedback = "Tablo Ağırlığa göre MergeSort ile sıralandı.";
+                _marketSortMode = "Weight";
+                _marketFeedback = "Sorted by Weight using stable custom MergeSort O(n log n).";
             }
             else if (keyboard.digit3Key.wasPressedThisFrame)
             {
                 _market.SortByRarityDescending(city);
-                _marketSortMode = "Nadirlik";
-                _marketFeedback = "Tablo bu şehirdeki kıtlık/nadirliğe göre sıralandı.";
+                _marketSortMode = "Rarity";
+                _marketFeedback = "Sorted by local scarcity/rarity using stable custom MergeSort.";
             }
             else if (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)
                 BuyMarketItemAt(_selectedMarketRow);
@@ -517,32 +507,33 @@ namespace IronCaravan.Runtime
             int cap = _locomotive != null ? _locomotive.CargoCapacity : 0;
             if (cap == 0)
             {
-                SetMarketNotice("⚠️ KARGO VAGONU YOK! Önce [1] ile Kargo Vagonu (80 Altın) al!", isAlert: true);
+                SetMarketNotice("NO CARGO WAGON! Attach a Cargo Wagon (80 Gold) first!", isAlert: true);
                 return;
             }
 
             var item = _market.GetMarketItem(index);
+            string enName = GoodEn(item.Name);
             if (!_market.IsCheapAt(item, city))
             {
-                SetMarketNotice($"⚠️ {item.Name} bu şehirde üretilmez — ucuz (yeşil) olduğu başka şehirden alıp burada sat!", isAlert: true);
+                SetMarketNotice($"{enName} is not produced here — buy it cheap (green) in another city and sell here for 2x!", isAlert: true);
                 return;
             }
 
             int price = _market.GetPriceAt(item, city);
             if (_market.BuyGood(index, cap, city))
-                SetMarketNotice($"✓ ALINDI: {item.Name} (-{price} Altın). Kalan: {_market.Gold} Altın · Yük: {_market.TotalInventoryWeight}/{cap}t", isAlert: false);
+                SetMarketNotice($"✓ BOUGHT: {enName} (-{price} Gold · InsertionSort). Left: {_market.Gold}g · Cargo: {_market.TotalInventoryWeight}/{cap}t", isAlert: false);
             else if (_market.Gold < price)
-                SetMarketNotice($"⚠️ YETERSİZ ALTIN! {item.Name} için {price} Altın lazım (Sende: {_market.Gold} Altın)!", isAlert: true);
+                SetMarketNotice($"NOT ENOUGH GOLD! {enName} costs {price} Gold (Have: {_market.Gold} Gold)!", isAlert: true);
             else
-                SetMarketNotice($"⚠️ VAGON DOLU! ({_market.TotalInventoryWeight}/{cap} Ton) — Sağdaki butonla Kargo Vagonu ekle!", isAlert: true);
+                SetMarketNotice($"CARGO FULL! ({_market.TotalInventoryWeight}/{cap} Tons) — Click [+ Buy Cargo Wagon] on the right!", isAlert: true);
         }
 
         private void RefundLastPurchase()
         {
             if (_market.RefundLastGood(out string name, out int goldBack))
-                SetMarketNotice($"✓ ALIM İPTAL EDİLDİ: {name} (+{goldBack} Altın geri ödendi).", isAlert: false);
+                SetMarketNotice($"✓ BUY UNDONE (ArrayStack): {GoodEn(name)} (+{goldBack} Gold refunded).", isAlert: false);
             else
-                SetMarketNotice("İade edilecek son satın alma yok.", isAlert: false);
+                SetMarketNotice("No recent purchase to undo.", isAlert: false);
         }
 
         private void UndoLastSaleAtCurrentCity()
@@ -550,11 +541,11 @@ namespace IronCaravan.Runtime
             CityId city = GetCurrentCity();
             int cap = _locomotive != null ? _locomotive.CargoCapacity : 0;
             if (_market.UndoLastSale(cap, city, out string name, out int paidGold))
-                SetMarketNotice($"✓ SATIŞ GERİ ALINDI: {name} (-{paidGold} Altın) çantana geri kondu! Şimdi görevi kabul edip satabilirsin.", isAlert: false);
+                SetMarketNotice($"✓ SALE UNDONE (ArrayStack): {GoodEn(name)} (-{paidGold} Gold) restored! Accept the order and sell again.", isAlert: false);
             else if (_market.UndoableSaleCount == 0)
-                SetMarketNotice("Bu şehirde geri alınabilecek satış yok.", isAlert: false);
+                SetMarketNotice("No sale to undo at this city.", isAlert: false);
             else
-                SetMarketNotice("⚠️ Satış geri alınamadı (yeterli boş vagon tonajı veya altın yok).", isAlert: true);
+                SetMarketNotice("Cannot undo sale (not enough free cargo tons or gold).", isAlert: true);
         }
 
         private void AutoLoadAtCurrentCity()
@@ -563,11 +554,10 @@ namespace IronCaravan.Runtime
             int cap = _locomotive != null ? _locomotive.CargoCapacity : 0;
             if (cap == 0)
             {
-                SetMarketNotice("⚠️ VAGON DOLU! Auto-Load için önce Kargo Vagonu (80 Altın) al!", isAlert: true);
+                SetMarketNotice("CARGO FULL! Attach a Cargo Wagon (80 Gold) for Auto-Load!", isAlert: true);
                 return;
             }
 
-            // Bu şehirdeki en hafif ucuz ürünün tonajını ve en ucuz fiyatını gerçek verilere göre hesapla!
             int minCheapWeight = 99;
             int minCheapPrice = 9999;
             for (int i = 0; i < _market.MarketCount; i++)
@@ -584,13 +574,13 @@ namespace IronCaravan.Runtime
             int bought = _market.AutoLoadGreedy(cap, city);
             int freeTons = cap - _market.TotalInventoryWeight;
             if (bought > 0)
-                SetMarketNotice($"✓ AUTO-LOAD: {bought} adet ucuz ürün yüklendi! ({_market.TotalInventoryWeight}/{cap} Ton)", isAlert: false);
+                SetMarketNotice($"✓ AUTO-LOAD (Greedy): Loaded {bought} cheap local goods! ({_market.TotalInventoryWeight}/{cap} Tons)", isAlert: false);
             else if (freeTons < minCheapWeight)
-                SetMarketNotice($"⚠️ VAGON DOLU! ({_market.TotalInventoryWeight}/{cap} Ton · Kalan {freeTons}t yere ucuz mal sığmıyor!)", isAlert: true);
+                SetMarketNotice($"CARGO FULL! ({_market.TotalInventoryWeight}/{cap} Tons · Only {freeTons}t free!)", isAlert: true);
             else if (_market.Gold < minCheapPrice)
-                SetMarketNotice($"⚠️ YETERSİZ ALTIN! En ucuz mal {minCheapPrice} Altın (Sende: {_market.Gold} Altın).", isAlert: true);
+                SetMarketNotice($"NOT ENOUGH GOLD! Cheapest local good is {minCheapPrice} Gold (Have: {_market.Gold} Gold).", isAlert: true);
             else
-                SetMarketNotice("Bu şehirde alınabilecek uygun ucuz ürün kalmadı.", isAlert: true);
+                SetMarketNotice("No more suitable cheap goods available here.", isAlert: true);
         }
 
         private void SellAllAtCurrentCity()
@@ -601,12 +591,12 @@ namespace IronCaravan.Runtime
             {
                 _soldAtCityVisit = (int)city;
                 if (_market.UndoableSaleCount > 0 && _market.IsOrderUnlocked(city) && !_market.IsOrderAccepted(city) && !_market.IsCityRevived(city))
-                    SetMarketNotice($"⚠️ {MarketBoard.GetCityName(city)} görevini almadan sattın! Üstten [Görevi Al] + [Satışı Geri Al [U]] yapabilirsin!", isAlert: true);
+                    SetMarketNotice($"You sold before accepting {CityEn(city)}'s order! Click [Accept Order] + [Undo Sale [U]]!", isAlert: true);
                 else
-                    SetMarketNotice($"✓ SATILDI: {count} ürün toplam +{earned} Altın kazandırdı! Toplam: {_market.Gold} Altın.", isAlert: false);
+                    SetMarketNotice($"✓ SOLD: {count} goods for +{earned} Gold! Total: {_market.Gold} Gold.", isAlert: false);
             }
             else
-                SetMarketNotice("Çantada satılacak ürün yok.", isAlert: true);
+                SetMarketNotice("No goods in cargo to sell.", isAlert: true);
         }
 
         private void HandleCanyonEditorInput(Keyboard keyboard)
@@ -625,14 +615,14 @@ namespace IronCaravan.Runtime
 
             if (keyboard.zKey.wasPressedThisFrame)
             {
-                if (_history.Undo()) { SyncBridgeState(); _editorFeedback = "Son hamle geri alındı (Undo)."; }
-                else _editorFeedback = "Geri alınacak hamle kalmadı.";
+                if (_history.Undo()) { SyncBridgeState(); _editorFeedback = "Undo applied (ArrayStack O(1))."; }
+                else _editorFeedback = "Nothing left to undo.";
             }
 
             if (keyboard.yKey.wasPressedThisFrame)
             {
-                if (_history.Redo()) { SyncBridgeState(); _editorFeedback = "Hamle tekrar uygulandı (Redo)."; }
-                else _editorFeedback = "İleri alınacak hamle kalmadı.";
+                if (_history.Redo()) { SyncBridgeState(); _editorFeedback = "Redo applied (ArrayStack O(1))."; }
+                else _editorFeedback = "Nothing left to redo.";
             }
         }
 
@@ -644,12 +634,12 @@ namespace IronCaravan.Runtime
                 _history.Do(new SetTrackCommand(_grid, tx, ty, next));
                 SyncBridgeState();
                 _editorFeedback = next == TileKind.Track
-                    ? $"({tx}, {ty}) karesine ray döşendi."
-                    : $"({tx}, {ty}) karesindeki ray kaldırıldı.";
+                    ? $"Placed track at ({tx}, {ty}) via Command Pattern."
+                    : $"Removed track at ({tx}, {ty}) via Command Pattern.";
             }
             else
             {
-                _editorFeedback = "Kaya, Başlangıç veya Hedef kareye ray döşenemez!";
+                _editorFeedback = "Cannot build on Rocks, Start, or City tiles!";
             }
         }
 
@@ -664,8 +654,8 @@ namespace IronCaravan.Runtime
 
             if (!wasComplete && nowComplete)
             {
-                string bridgeName = _editingCanyonIndex == 0 ? "GÜNEY KANYON KÖPRÜSÜ" : "KUZEY DAĞ KANYON KÖPRÜSÜ";
-                PushBigBanner($"✓ {bridgeName} KURULDU! Artık 3D köprüden güvenle geçebilirsin!", isSuccess: true, duration: 4.5f);
+                string bridgeName = _editingCanyonIndex == 0 ? "SOUTH CANYON BRIDGE" : "NORTH MOUNTAIN BRIDGE";
+                PushBigBanner($"✓ {bridgeName} BUILT (BFS Path Validated)! You can now cross the 3D bridge!", isSuccess: true, duration: 4.5f);
             }
         }
 
@@ -788,7 +778,7 @@ namespace IronCaravan.Runtime
             DrawPanel(new Rect(x + 2f, y + 2f, w - 4f, 48f), _cardBgTex, _borderSubtleTex, 1f);
             string current = _screenStack.CurrentScreen;
             GUI.Label(new Rect(x + 16f, y + 10f, w - 32f, 32f),
-                $"{current.ToUpper()}   <color=#88ccff><size=15>(Ekran Yığını: {_screenStack.Depth})</size></color>",
+                $"{current.ToUpper()}   <color=#88ccff><size=15>(UI Screen Stack: {_screenStack.Depth})</size></color>",
                 _titleStyle);
 
             if (current == ScreenMain)        DrawMainMenu(x, y, w, h);
@@ -798,12 +788,12 @@ namespace IronCaravan.Runtime
             else if (current == ScreenMap)    DrawMapScreen(x, y, w);
 
             // Alt kısımda büyük, belirgin Geri & Oyuna Dön butonları
-            if (DrawButton(new Rect(x + 24f, y + h - 48f, 195f, 36f), "←  Geri (Esc)", _btnBlueTex, _btnBlueHoverTex))
+            if (DrawButton(new Rect(x + 24f, y + h - 48f, 195f, 36f), "←  Back (Esc)", _btnBlueTex, _btnBlueHoverTex))
             {
                 _screenStack.Back();
                 _isScreenStackOpen = _screenStack.IsOpen;
             }
-            if (DrawButton(new Rect(x + w - 219f, y + h - 48f, 195f, 36f), "✕  Oyuna Dön (Tab)", _btnRedTex, _btnRedHoverTex))
+            if (DrawButton(new Rect(x + w - 219f, y + h - 48f, 195f, 36f), "✕  Resume (Tab)", _btnRedTex, _btnRedHoverTex))
             {
                 _screenStack.CloseAll();
                 _isScreenStackOpen = false;
@@ -826,11 +816,11 @@ namespace IronCaravan.Runtime
 
                 DrawPanel(new Rect(hx, hy, hw, hh), _panelBgTex, _borderGoldTex, 2.5f);
                 DrawPanel(new Rect(hx + 2f, hy + 2f, hw - 4f, 48f), _cardBgTex, _borderSubtleTex, 1f);
-                GUI.Label(new Rect(hx + 16f, hy + 10f, hw - 32f, 32f), "NASIL OYNANIR? — KONTROLLER", _titleStyle);
+                GUI.Label(new Rect(hx + 16f, hy + 10f, hw - 32f, 32f), "HOW TO PLAY — CONTROLS & DATA STRUCTURES", _titleStyle);
 
                 DrawHelpScreen(hx, hy, hw);
 
-                if (DrawButton(new Rect(hx + (hw - 260f) * 0.5f, hy + hh - 50f, 260f, 38f), "←  BAŞLANGIÇ MENÜSÜNE DÖN", _btnAmberTex, _btnAmberHoverTex, 15))
+                if (DrawButton(new Rect(hx + (hw - 260f) * 0.5f, hy + hh - 50f, 260f, 38f), "←  BACK TO TITLE", _btnAmberTex, _btnAmberHoverTex, 15))
                     _titleShowingHelp = false;
                 return;
             }
@@ -840,14 +830,10 @@ namespace IronCaravan.Runtime
             float x = (Screen.width - w) * 0.5f;
             float y = (Screen.height - h) * 0.5f;
 
-            // Çift Altın Çerçeveli Şık Ana Başlık Kartı
             DrawPanel(new Rect(x - 4f, y - 4f, w + 8f, h + 8f), _panelBgTex, _borderSubtleTex, 2f);
             DrawPanel(new Rect(x, y, w, h), _panelBgTex, _borderGoldTex, 2.5f);
-
-            // Üst Arma & Başlık Bölümü
             DrawPanel(new Rect(x + 4f, y + 4f, w - 8f, 134f), _cardBgTex, _borderGoldTex, 1f);
 
-            // 5 Şehir Sembolü + Ortada Parlak Lokomotif Arması
             Texture2D[] crestIcons = { _iconWindmill, _iconMine, _iconTrain, _iconSalt, _iconDome, _iconCoal };
             float iconRowW = crestIcons.Length * 58f;
             float iconStartX = x + (w - iconRowW) * 0.5f + 8f;
@@ -865,38 +851,36 @@ namespace IronCaravan.Runtime
                 "<size=32><color=#ffdd55><b>IRON CARAVAN</b></color></size>", _titleStyle);
             GUI.DrawTexture(new Rect(x + 160f, y + 104f, w - 320f, 1.5f), _borderGoldTex);
             GUI.Label(new Rect(x + 20f, y + 108f, w - 40f, 24f),
-                "<color=#aaddff><b>5 ŞEHİRLİ BOZKIR DEMİRYOLU · TİCARET, STRATEJİ & SAVUNMA</b></color>", _centerBoldStyle);
+                "<color=#aaddff><b>5-CITY STEPPE RAILWAY · CUSTOM DATA STRUCTURES & STRATEGY</b></color>", _centerBoldStyle);
 
-            // 3 Şık Özellik Rozeti Kartı
             float pillY = y + 152f;
             float pillW = (w - 84f) / 3f;
             DrawPanel(new Rect(x + 28f, pillY, pillW, 76f), _cardBgTex, _btnGreenHoverTex, 1.5f);
             GUI.Label(new Rect(x + 34f, pillY + 8f, pillW - 12f, 60f),
-                "<color=#88ff99><b>5 ŞEHİR & PAZAR</b></color>\n<size=12>Ucuzdan al, 2x sat\n5 şehri canlandır!</size>", _centerBoldStyle);
+                "<color=#88ff99><b>5 CITIES & MARKET</b></color>\n<size=12>MergeSort + Dijkstra\nRevive all 5 cities!</size>", _centerBoldStyle);
 
             DrawPanel(new Rect(x + 42f + pillW, pillY, pillW, 76f), _cardBgTex, _btnAmberHoverTex, 1.5f);
             GUI.Label(new Rect(x + 48f + pillW, pillY + 8f, pillW - 12f, 60f),
-                "<color=#ffdd66><b>KANYON & FIRTINA</b></color>\n<size=12>2 Kanyon Köprüsü kur\nFırtınada sığınağa gir!</size>", _centerBoldStyle);
+                "<color=#ffdd66><b>CANYON & STORM</b></color>\n<size=12>ArrayStack Undo + BFS\nSplitAfter O(1) shelter!</size>", _centerBoldStyle);
 
             DrawPanel(new Rect(x + 56f + pillW * 2f, pillY, pillW, 76f), _cardBgTex, _btnRedHoverTex, 1.5f);
             GUI.Label(new Rect(x + 62f + pillW * 2f, pillY + 8f, pillW - 12f, 60f),
-                "<color=#ff8877><b>HAYDUT & ZAMAN</b></color>\n<size=12>Zırhlı topla ateş et\n[Shift] 10 sn geri sar!</size>", _centerBoldStyle);
+                "<color=#ff8877><b>BANDITS & REWIND</b></color>\n<size=12>RaycastNonAlloc Gun\n[Shift] RingBuffer 10s!</size>", _centerBoldStyle);
 
-            // 3 Büyük Ana Menü Butonu
             float bw = 370f;
             float bx = x + (w - bw) * 0.5f;
 
-            if (DrawButton(new Rect(bx, y + 250f, bw, 58f), "▶   OYUNA BAŞLA", _btnGreenTex, _btnGreenHoverTex, 21))
+            if (DrawButton(new Rect(bx, y + 250f, bw, 58f), "▶   START GAME", _btnGreenTex, _btnGreenHoverTex, 21))
             {
                 _isTitleScreenOpen = false;
             }
 
-            if (DrawButton(new Rect(bx, y + 322f, bw, 46f), "?   NASIL OYNANIR?  (KONTROLLER)", _btnBlueTex, _btnBlueHoverTex, 16))
+            if (DrawButton(new Rect(bx, y + 322f, bw, 46f), "?   HOW TO PLAY  (CONTROLS)", _btnBlueTex, _btnBlueHoverTex, 16))
             {
                 _titleShowingHelp = true;
             }
 
-            if (DrawButton(new Rect(bx, y + 380f, bw, 42f), "✕   OYUNDAN ÇIK", _btnRedTex, _btnRedHoverTex, 15))
+            if (DrawButton(new Rect(bx, y + 380f, bw, 42f), "✕   QUIT GAME", _btnRedTex, _btnRedHoverTex, 15))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
@@ -905,12 +889,11 @@ namespace IronCaravan.Runtime
 #endif
             }
 
-            // ALT CREDITS (YAPIMCI) BANDI — Açılışta doğrudan görünür!
             DrawPanel(new Rect(x + 28f, y + h - 92f, w - 56f, 68f), _cardBgTex, _borderGoldTex, 1.5f);
             GUI.Label(new Rect(x + 40f, y + h - 85f, w - 80f, 24f),
-                "<color=#ffdd55><size=13><b>★  CREDITS · GELİŞTİRİCİ  ★</b></size></color>", _centerBoldStyle);
+                "<color=#ffdd55><size=13><b>★  CREDITS · DEVELOPER  ★</b></size></color>", _centerBoldStyle);
             GUI.Label(new Rect(x + 40f, y + h - 60f, w - 80f, 28f),
-                "<size=17><color=#ffffff><b>Onur Karyağ</b></color>   <color=#88ccff><b>·  23120954</b></color></size>   <color=#aabbcc><size=13>(UNITY-101 · Iron Caravan)</size></color>",
+                "<size=17><color=#ffffff><b>Onur Karyağ</b></color>   <color=#88ccff><b>·  23120954</b></color></size>   <color=#aabbcc><size=13>(DGDE307 · Iron Caravan)</size></color>",
                 _centerBoldStyle);
         }
 
@@ -935,7 +918,7 @@ namespace IronCaravan.Runtime
             GUI.Label(new Rect(x + 40f, y + 84f, w - 80f, 164f), _hazardPopupBody, _textStyle);
 
             if (DrawButton(new Rect(x + (w - 290f) * 0.5f, y + h - 62f, 290f, 44f),
-                "▶  ANLADIM, DEVAM ET [Space]", _btnGreenTex, _btnGreenHoverTex, 17))
+                "▶  GOT IT, CONTINUE [Space]", _btnGreenTex, _btnGreenHoverTex, 17))
             {
                 _isHazardPopupOpen = false;
             }
@@ -972,24 +955,24 @@ namespace IronCaravan.Runtime
             float bx = dx + 6f;
             float by = dy + 6f;
 
-            // 1. HARİTA [M]
+            // 1. MAP [M]
             Texture2D mapBg = (needMap && blinkPhase) ? _pulseGoldTex : _btnGreenTex;
-            if (DrawDockButton(new Rect(bx, by, bw, bh), _iconTrain, "Harita [M]", mapBg, _btnGreenHoverTex, needMap && blinkPhase))
+            if (DrawDockButton(new Rect(bx, by, bw, bh), _iconTrain, "Map [M]", mapBg, _btnGreenHoverTex, needMap && blinkPhase))
                 ToggleDirectScreen(ScreenMap);
 
-            // 2. PAZAR & GÖREV [P]
+            // 2. MARKET [P]
             Texture2D mktBg = (needMarket && blinkPhase) ? _pulseGoldTex : _btnAmberTex;
-            if (DrawDockButton(new Rect(bx + (bw + gap), by, bw, bh), _iconDome, "Pazar [P]", mktBg, _btnAmberHoverTex, needMarket && blinkPhase))
+            if (DrawDockButton(new Rect(bx + (bw + gap), by, bw, bh), _iconDome, "Market [P]", mktBg, _btnAmberHoverTex, needMarket && blinkPhase))
                 ToggleDirectScreen(ScreenMarket);
 
-            // 3. KANYON KÖPRÜ [K] -> Köprü yıkıksa KIRMIZI/ALTIN YANIP SÖNER ve [K] kısayolunu hep gösterir!
+            // 3. BRIDGE [K]
             Texture2D brgBg = needBridge ? (blinkPhase ? _btnRedHoverTex : _pulseGoldTex) : _btnBlueTex;
-            string brgTxt = needBridge ? "Köprü [K]!" : "Köprü [K]";
+            string brgTxt = needBridge ? "Bridge [K]!" : "Bridge [K]";
             if (DrawDockButton(new Rect(bx + (bw + gap) * 2f, by, bw, bh), _iconMine, brgTxt, brgBg, _btnBlueHoverTex, needBridge))
                 ToggleDirectScreen(ScreenCanyon);
 
-            // 4. YARDIM [H]
-            if (DrawDockButton(new Rect(bx + (bw + gap) * 3f, by, bw, bh), _iconWindmill, "Yardım [H]", _btnBlueTex, _btnBlueHoverTex, false))
+            // 4. HELP [H]
+            if (DrawDockButton(new Rect(bx + (bw + gap) * 3f, by, bw, bh), _iconWindmill, "Help [H]", _btnBlueTex, _btnBlueHoverTex, false))
                 ToggleDirectScreen(ScreenHelp);
         }
 
@@ -1064,21 +1047,21 @@ namespace IronCaravan.Runtime
             {
                 float dist = _locomotive.DistanceToStormShelter;
                 message = _locomotive.IsStalledByStorm
-                    ? $"ACİL — TUZ FIRTINASI! Hızın {_locomotive.EffectiveSpeed:F0} < 27 m/s (Tren DURDU)! [X] ile vagon kopar ve {dist:F0}m ilerideki SIĞINAĞA gir!"
-                    : $"TUZ FIRTINASI! Hızın yeterli — [W] ile {dist:F0}m ilerideki yeşil 3D SIĞINAĞA girince fırtına dinecek!";
+                    ? $"URGENT — SALT STORM! Speed {_locomotive.EffectiveSpeed:F0} < 27 m/s (STALLED)! Press [X] (SplitAfter O(1)) & reach SHELTER ({dist:F0}m)!"
+                    : $"SALT STORM! Speed OK — drive [W] into the green 3D SHELTER ({dist:F0}m ahead) to clear the storm!";
                 return true;
             }
 
             if (_locomotive.IsBlockedByCanyon && !IsBridgeBuilt(SteppeTrackNetwork.ActiveRouteCanyonIndex))
             {
-                string which = SteppeTrackNetwork.ActiveRouteCanyonIndex == 1 ? "KUZEY KANYON KÖPRÜSÜ" : "KANYON KÖPRÜSÜ";
-                message = $"ACİL — {which} YIKIK! [K] tuşuna bas veya üstteki [Köprü [K]!] butonuna tıkla (ya da [M] ile dolan)!";
+                string which = SteppeTrackNetwork.ActiveRouteCanyonIndex == 1 ? "NORTH CANYON BRIDGE" : "SOUTH CANYON BRIDGE";
+                message = $"URGENT — {which} BROKEN! Press [K] to build it (ArrayStack Undo/Redo + BFS) or detour via [M]!";
                 return true;
             }
 
             if (_locomotive.IsCaravanSplit)
             {
-                message = "ACİL — VAGONLAR RAYDA KALDI! [S] ile geri yanaşıp bağla (veya [Shift] basılı tutup geri sar)!";
+                message = "URGENT — WAGONS DETACHED! Reverse [S] to recouple (Concat O(1)) or hold [Shift] to rewind!";
                 return true;
             }
 
@@ -1120,7 +1103,7 @@ namespace IronCaravan.Runtime
                     if (_locomotive.CurrentDistance > 12f)
                     {
                         _tutorialStep = 7;
-                        PushBigBanner("✓ TEMEL EĞİTİM TAMAM! Vardığında yolcuları [F] ile indir (+30 Altın), malları [P]'den sat!", isSuccess: true, duration: 5.0f);
+                        PushBigBanner("✓ TUTORIAL COMPLETE! Arrive to drop off passengers [F] (+30 Gold) & sell goods in Market [P]!", isSuccess: true, duration: 5.0f);
                     }
                     break;
             }
@@ -1129,75 +1112,75 @@ namespace IronCaravan.Runtime
         private string GetLiveOnboardingStep(out bool shouldPulse)
         {
             shouldPulse = false;
-            if (_locomotive == null || _market == null) return "Bozkıra hoş geldiniz!";
+            if (_locomotive == null || _market == null) return "Welcome to Iron Caravan!";
             if (_market.IsAllCitiesRevived)
-                return "<color=#66ff88><b>ZAFER! TÜM 5 ŞEHİR CANLANDIRILDI!</b></color> Bozkırda özgürce dolaşabilirsiniz.";
+                return "<color=#66ff88><b>VICTORY! ALL 5 CITIES REVIVED!</b></color> You are free to explore the steppe.";
 
-            // SIRALI 7 ADIMLI EĞİTİM: Her adımda hem önceki adımın onayı hem sıradaki görev KALICI olarak durur!
+            // PRESENTATION-READY 7-STEP ONBOARDING: Names the live data structure on every step!
             if (_tutorialStep < 7)
             {
                 shouldPulse = true;
                 return _tutorialStep switch
                 {
-                    0 => "<color=#ffeb77><b>ADIM 1/7 (ZORUNLU):</b></color> <b>[2]</b> Yolcu Vagonu (50 Altın) al! Her vagon <b>4 yolcu</b> alır (+30 Altın/yolcu).",
-                    1 => "<color=#66ff88><b>✓ Yolcu Vagonu Alındı!</b></color> <color=#ffeb77><b>ADIM 2/7:</b></color> <b>[E]</b> ile perona yolcu çağır (4 koltuk — 4'e kadar çağırabilirsin)!",
-                    2 => "<color=#66ff88><b>✓ Yolcu Peronda!</b></color> <color=#ffeb77><b>ADIM 3/7:</b></color> <b>[F]</b> ile yolcuları trene bindir (20 sn sabır · +30 Altın/kişi)!",
-                    3 => "<color=#66ff88><b>✓ Yolcu Bindi!</b></color> <color=#ffeb77><b>ADIM 4/7:</b></color> Şimdi <b>[1]</b> Kargo Vagonu (80 Altın · 10 Ton kapasite) tak!",
-                    4 => "<color=#66ff88><b>✓ Kargo Vagonu Takıldı!</b></color> <color=#ffeb77><b>ADIM 5/7:</b></color> <b>[Pazar [P]]</b>'den açık şehrin görevini al (+100 Altın)!",
-                    5 => "<color=#66ff88><b>✓ Görev Alındı!</b></color> <color=#ffeb77><b>ADIM 6/7:</b></color> <b>[Pazar [P]]</b>'den UCUZ (yeşil) görev mallarını <b>[+ Al]</b> (10 Ton limit)!",
+                    0 => "<color=#ffeb77><b>STEP 1/7 (DoublyLinkedList):</b></color> Press <b>[2]</b> to attach a Passenger Wagon (50 Gold · 4 seats · +30 Gold/guest).",
+                    1 => "<color=#66ff88><b>✓ Wagon Attached!</b></color> <color=#ffeb77><b>STEP 2/7 (RingQueue FIFO + ObjectPool):</b></color> Press <b>[E]</b> to summon passengers (up to 4)!",
+                    2 => "<color=#66ff88><b>✓ Passengers Queued!</b></color> <color=#ffeb77><b>STEP 3/7 (FIFO Dequeue):</b></color> Press <b>[F]</b> to board before 20s patience runs out!",
+                    3 => "<color=#66ff88><b>✓ Passengers Boarded!</b></color> <color=#ffeb77><b>STEP 4/7 (DoublyLinkedList.AddLast):</b></color> Press <b>[1]</b> to attach a Cargo Wagon (80 Gold · 10t)!",
+                    4 => "<color=#66ff88><b>✓ Cargo Wagon Ready!</b></color> <color=#ffeb77><b>STEP 5/7 (UIScreenStack):</b></color> Open <b>[Market [P]]</b> and accept the active city order (+100 Gold)!",
+                    5 => "<color=#66ff88><b>✓ Order Accepted!</b></color> <color=#ffeb77><b>STEP 6/7 (Custom MergeSort):</b></color> Buy CHEAP (green) order goods in <b>[Market [P]]</b> (10t cap)!",
                     _ => _locomotive.CurrentSpeed > 1f
                         ? ""
-                        : $"<color=#66ff88><b>✓ Kargo Yüklendi!</b></color> <color=#ffeb77><b>ADIM 7/7:</b></color> <b>[W]</b> ile <b>{SelectedCityName.ToUpper()}</b>'e yola çık!"
+                        : $"<color=#66ff88><b>✓ Cargo Loaded!</b></color> <color=#ffeb77><b>STEP 7/7:</b></color> Hold <b>[W]</b> to drive toward <b>{SelectedCityName.ToUpper()}</b>!"
                 };
             }
 
-            // EĞİTİM SONRASI CANLI OYNANIŞ REHBERİ (Sıra: 1. Yolcu İndir -> 2. Mal Sat -> 3. [M] Rota -> 4. [P] Görev -> 5. Ucuz Mal Al -> 6. Yolcu Al -> 7. [W] Sür!)
+            // POST-TUTORIAL LIVE STEP GUIDE (1. Drop Off -> 2. Sell -> 3. [M] Route -> 4. [P] Order -> 5. Buy Cheap -> 6. Board -> 7. [W] Drive)
             int nearCity = SteppeTrackNetwork.GetNearestCity(_locomotive.transform.position, 18f);
             if (nearCity >= 0)
             {
-                // 1. ÖNCE BAŞKA ŞEHİRDEN GELEN YOLCULARI İNDİR (+30 Altın/kişi)
+                // 1. DROP OFF ARRIVING PASSENGERS (+30 Gold each)
                 int disembarkCount = StationController.DisembarkablePassengersCount;
                 if (disembarkCount > 0)
                 {
                     shouldPulse = true;
                     int reward = disembarkCount * MarketBoard.PassengerTicketReward;
-                    return $"<color=#ffeb55><b>1. YOLCU İNDİR:</b></color> Trende <b>{disembarkCount} yolcu</b> var! <b>[F]</b> tuşuna basıp indir (<b>+{reward} Altın</b>)!";
+                    return $"<color=#ffeb55><b>1. DROP OFF PASSENGERS:</b></color> <b>{disembarkCount} onboard</b> — press <b>[F]</b> to disembark (<b>+{reward} Gold</b>)!";
                 }
 
-                // 2. SONRA GETİRDİĞİN KÂRLI / GÖREV MALLARINI SAT (En az 1 mal satınca sonraki adıma geçer; diğer şehirlerin mallarını elde tutabilirsin!)
+                // 2. SELL PROFITABLE / ORDER GOODS
                 CityId cityHere = (CityId)nearCity;
                 if (_soldAtCityVisit != nearCity && _market.InventoryCount > 0 && HasProfitableCargoForCity(cityHere))
                 {
                     shouldPulse = true;
-                    return "<color=#66ff88><b>2. MAL SAT:</b></color> Bu şehrin istediği malları <b>[Pazar [P]]</b>'den satarak görevini tamamla (+100 Altın)!";
+                    return "<color=#66ff88><b>2. SELL CARGO:</b></color> Open <b>[Market [P]]</b> and sell goods needed here to complete the order (+100 Gold)!";
                 }
 
-                // 3. HEDEF ŞEHRE VARDIYSAN HARİTADAN YENİ ROTA SEÇ
+                // 3. SELECT NEXT ROUTE ON MAP (Dijkstra + MinHeap)
                 if (_locomotive.IsAtRouteGoal)
                 {
                     shouldPulse = true;
-                    return "<color=#88ff99><b>3. ROTA SEÇ:</b></color> Şehre vardın! <b>[Harita [M]]</b>'den sıradaki şehri seç!";
+                    return "<color=#88ff99><b>3. PLAN ROUTE (Dijkstra + MinHeap):</b></color> Arrived! Open <b>[Map [M]]</b> to pick your next city!";
                 }
 
-                // 4. SEÇTİĞİN AÇIK ROTADAKİ HERHANGİ BİR ŞEHRİN GÖREVİ HENÜZ ALINMADIYSA KABUL ET!
+                // 4. ACCEPT OPEN ORDER ALONG THE CHOSEN ROUTE
                 if (TryGetNextUnacceptedOrderOnRoute(out CityId nextQuestCity))
                 {
                     shouldPulse = true;
-                    return $"<color=#ffdd66><b>4. GÖREV AL:</b></color> <b>[Pazar [P]]</b>'yi açıp <b>{MarketBoard.GetCityName(nextQuestCity).ToUpper()}</b> görevini kabul et!";
+                    return $"<color=#ffdd66><b>4. ACCEPT ORDER:</b></color> Open <b>[Market [P]]</b> and accept the <b>{CityEn(nextQuestCity).ToUpper()}</b> order (+100 Gold)!";
                 }
 
-                // 5. YOLA ÇIKMADAN BU ŞEHRİN UCUZ (YEŞİL) MALLARINI YÜKLE (Başka şehirden kalan mal olsa bile unutma!)
+                // 5. BUY CHEAP LOCAL GOODS BEFORE DEPARTING
                 if (CanBuyLocalCheapGoodAt(cityHere) && !HasGoodBoughtAt(cityHere))
                 {
                     shouldPulse = true;
-                    return $"<color=#ffdd66><b>5. UCUZ MAL AL:</b></color> Yola çıkmadan <b>[Pazar [P]]</b>'den {MarketBoard.GetCityName(cityHere)} şehrinin UCUZ (yeşil) mallarını yükle!";
+                    return $"<color=#ffdd66><b>5. BUY CHEAP GOODS (MergeSort):</b></color> Open <b>[Market [P]]</b> and buy cheap (green) goods at {CityEn(cityHere)}!";
                 }
 
-                // 6. YOLA ÇIKMADAN PERONDAN YENİ YOLCU AL (+30 Altın/kişi)
+                // 6. BOARD NEW PASSENGERS FROM PLATFORM
                 if (_locomotive.PassengerCapacity > 0 && StationController.BoardedPassengersCount == 0)
                 {
                     shouldPulse = true;
-                    return "<color=#ffeb77><b>6. YOLCU AL:</b></color> Yola çıkmadan <b>[E]</b> yolcu çağır, <b>[F]</b> trene bindir (+30 Altın/kişi)!";
+                    return "<color=#ffeb77><b>6. BOARD PASSENGERS (RingQueue FIFO):</b></color> Press <b>[E]</b> to summon, then <b>[F]</b> to board (+30 Gold/guest)!";
                 }
             }
 
@@ -1207,31 +1190,31 @@ namespace IronCaravan.Runtime
                 _market.ClearSaleHistory();
             }
 
-            // ŞEHİRDEN ERKEN AYRILDIYSAN (3m - 90m arası) HEMEN UYAR -> [S] ile geri dönüp alabilmen için!
+            // EARLY DEPARTURE WARNINGS (3m - 90m) -> Reverse with [S]
             if (_locomotive.CurrentDistance > 3f && _locomotive.CurrentDistance < 90f)
             {
                 CityId startCity = (CityId)_mapStartCity;
                 if (CanBuyLocalCheapGoodAt(startCity) && !HasGoodBoughtAt(startCity))
                 {
                     shouldPulse = true;
-                    return "<color=#ffbb55><b>⚠️ UCUZ MAL ALMAYI UNUTTUN!</b></color> <b>[S]</b> ile geri dönüp <b>[Pazar [P]]</b>'den bu şehrin ucuz mallarını al!";
+                    return "<color=#ffbb55><b>⚠️ FORGOT CHEAP CARGO!</b></color> Reverse with <b>[S]</b> and buy cheap goods in <b>[Market [P]]</b>!";
                 }
 
                 if (_locomotive.PassengerCapacity > 0 && StationController.BoardedPassengersCount == 0)
                 {
                     shouldPulse = true;
-                    return "<color=#ffbb55><b>⚠️ YOLCU ALMAYI UNUTTUN!</b></color> <b>[S]</b> ile perona dönüp <b>[E]/[F]</b> ile yolcu al (+30 Altın/kişi)!";
+                    return "<color=#ffbb55><b>⚠️ FORGOT PASSENGERS!</b></color> Reverse with <b>[S]</b> to the platform and press <b>[E]/[F]</b> (+30 Gold/guest)!";
                 }
             }
 
-            // Her şey tamamsa ve zaten [W] ile sürüyorsan "W ile sür" yazısı ekrandan kalksın!
+            // Hide drive prompt once already moving
             if (_locomotive.CurrentSpeed > 1f)
             {
                 return "";
             }
 
             int rem = Mathf.Max(0, Mathf.RoundToInt(SteppeTrackNetwork.TotalRouteLength - _locomotive.CurrentDistance));
-            return $"<color=#99ddff><b>HEDEF: {SelectedCityName.ToUpper()}</b></color> — <b>[W]</b> ile sür! (Kalan: {rem} m)";
+            return $"<color=#99ddff><b>TARGET: {SelectedCityName.ToUpper()}</b></color> — Hold <b>[W]</b> to drive! (Remaining: {rem} m)";
         }
 
         private bool HasGoodBoughtAt(CityId city)
@@ -1325,7 +1308,78 @@ namespace IronCaravan.Runtime
             return false;
         }
 
-        // SOL ALT ANLAŞILIR "AKTİF GÖREVİN & NASIL YAPILIR?" KARTI!
+        // Pure display mappers so Game.Simulation internals & all 42 unit tests stay 100% untouched!
+        private static string CityEn(CityId cid) => SteppeTrackNetwork.CityNames[(int)cid];
+
+        private static string GoodEn(string internalName) => internalName switch
+        {
+            "Buğday"  => "Wheat",
+            "Tuz"     => "Salt",
+            "Baharat" => "Spice",
+            "Kömür"   => "Coal",
+            "Bakır"   => "Copper",
+            "Demir"   => "Iron",
+            _         => internalName
+        };
+
+        private static string OrderTitleEn(CityId cid) => cid switch
+        {
+            CityId.Degirmenkoy => "Millhaven (Ore)",
+            CityId.Demirkaya   => "Ironrock (Food)",
+            CityId.Tuzovasi    => "Saltplain (Build)",
+            CityId.Ipekhan     => "Silkkeep (Caravan)",
+            CityId.Komurtepe   => "Coalpeak (Industry)",
+            _                  => "City Order"
+        };
+
+        private string OrderProgressEn(CityId cid) => cid switch
+        {
+            CityId.Degirmenkoy => $"Coal {_market.DeliveredCoal}/1 · Copper {_market.DeliveredCopper}/1 · Iron {_market.DeliveredIron}/1 (9t)",
+            CityId.Demirkaya   => $"Wheat {_market.DeliveredWheat}/1 · Salt {_market.DeliveredSalt}/1 · Spice {_market.DeliveredSpice}/1 (9t)",
+            CityId.Tuzovasi    => $"Wheat {_market.TuzovasiWheat}/2 · Iron {_market.TuzovasiIron}/2 (12t · 2 Wagons)",
+            CityId.Ipekhan     => $"Salt {_market.IpekhanSalt}/2 · Coal {_market.IpekhanCoal}/2 (14t · 2 Wagons)",
+            CityId.Komurtepe   => $"Spice {_market.KomurtepeSpice}/2 · Copper {_market.KomurtepeCopper}/3 · Iron {_market.KomurtepeIron}/1 (15t)",
+            _                  => ""
+        };
+
+        private static string OrderHowToEn(CityId cid) => cid switch
+        {
+            CityId.Degirmenkoy => "Buy cheap Ore at Ironrock -> sell at Millhaven!",
+            CityId.Demirkaya   => "Buy cheap Food at Millhaven -> sell at Ironrock!",
+            CityId.Tuzovasi    => "2 Wheat (Millhaven) + 2 Iron (Ironrock) -> Saltplain!",
+            CityId.Ipekhan     => "2 Salt + 2 Coal (Saltplain) -> sell at Silkkeep!",
+            CityId.Komurtepe   => "Spice/Copper (Silkkeep) + Iron (Ironrock) -> Coalpeak!",
+            _                  => ""
+        };
+
+        private static string TranslateGoldLogEn(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return raw;
+            return raw
+                .Replace("Altın", "Gold")
+                .Replace("Buğday", "Wheat")
+                .Replace("Tuz", "Salt")
+                .Replace("Baharat", "Spice")
+                .Replace("Kömür", "Coal")
+                .Replace("Bakır", "Copper")
+                .Replace("Demir", "Iron")
+                .Replace("Değirmenköy", "Millhaven")
+                .Replace("Demirkaya", "Ironrock")
+                .Replace("Tuzovası", "Saltplain")
+                .Replace("İpekhan", "Silkkeep")
+                .Replace("Kömürtepe", "Coalpeak")
+                .Replace("Görev Ödülü!", "Order Bonus!")
+                .Replace("satışı geri alındı", "sale undone")
+                .Replace("alımı", "bought")
+                .Replace("satışı", "sold")
+                .Replace("iade", "refund")
+                .Replace("hurda", "scrap")
+                .Replace("Kargo Vagonu", "Cargo Wagon")
+                .Replace("Yolcu Vagonu", "Passenger Wagon")
+                .Replace("Zırhlı Vagon", "Armored Wagon");
+        }
+
+        // SOL ALT ANLAŞILIR "ACTIVE ORDERS & GOLD" KARTI!
         private void DrawHudOrdersCard()
         {
             if (_market == null) return;
@@ -1340,31 +1394,28 @@ namespace IronCaravan.Runtime
             int seats = _locomotive != null ? _locomotive.PassengerCapacity : 0;
             int cargoCap = _locomotive != null ? _locomotive.CargoCapacity : 0;
 
-            // Altın Parası Sembolü + Altın Miktarı
             if (_iconCoin != null)
                 GUI.DrawTexture(new Rect(gx + 14f, gy + 10f, 24f, 24f), _iconCoin);
 
             GUI.Label(new Rect(gx + 44f, gy + 8f, gw - 58f, 30f),
-                $"<size=20><color=#ffdd55><b>{_market.Gold} ALTIN</b></color></size>   <color=#aaddff>Koltuk: {seats} · Kargo: {_market.TotalInventoryWeight}/{cargoCap}t</color>",
+                $"<size=20><color=#ffdd55><b>{_market.Gold} GOLD</b></color></size>   <color=#aaddff>Seats: {seats} · Cargo: {_market.TotalInventoryWeight}/{cargoCap}t</color>",
                 _textStyle);
 
             GUI.DrawTexture(new Rect(gx + 12f, gy + 42f, gw - 24f, 1f), _borderSubtleTex);
 
-            // AKTİF GÖREVLERİ AKILLI SIRALA: 1. Şu an bulunduğun şehir, 2. Hedef şehir, 3. Diğer aktif görevler!
             int nearCity = _locomotive != null ? SteppeTrackNetwork.GetNearestCity(_locomotive.transform.position, 18f) : -1;
             int totalActive = 0;
             for (int c = 0; c < MarketBoard.TotalCityCount; c++)
                 if (_market.IsOrderAccepted((CityId)c) && !_market.IsCityRevived((CityId)c)) totalActive++;
 
             GUI.Label(new Rect(gx + 14f, gy + 48f, gw - 28f, 24f),
-                $"<color=#ffdd55><b>AKTİF GÖREVİN  ({totalActive} Aktif · {_market.RevivedCityCount}/5 Şehir Tamam):</b></color>",
+                $"<color=#ffdd55><b>ACTIVE ORDERS  ({totalActive} Active · {_market.RevivedCityCount}/5 Cities Revived):</b></color>",
                 _smallTextStyle);
 
             float ty = gy + 74f;
             int shownActive = 0;
             int firstShown = -1;
 
-            // Öncelikli 2 şehri (bulunduğun şehir -> hedef şehir) önce çiz!
             int[] priorityCities = { nearCity, _mapGoalCity, 0, 1, 2, 3, 4 };
             for (int p = 0; p < priorityCities.Length && shownActive < 2; p++)
             {
@@ -1374,14 +1425,14 @@ namespace IronCaravan.Runtime
                 if (!_market.IsOrderAccepted(cid) || _market.IsCityRevived(cid)) continue;
 
                 bool isCurrentCity = c == nearCity;
-                string badge = isCurrentCity ? " (BURADASIN!)" : (c == _mapGoalCity ? " (HEDEF)" : "");
+                string badge = isCurrentCity ? " (HERE!)" : (c == _mapGoalCity ? " (TARGET)" : "");
                 DrawPanel(new Rect(gx + 12f, ty, gw - 24f, 64f), _cardBgTex, isCurrentCity ? _pulseGoldTex : _btnGreenHoverTex, isCurrentCity ? 1.8f : 1f);
                 GUI.Label(new Rect(gx + 20f, ty + 3f, gw - 40f, 20f),
-                    $"<color=#88ff99><b>► {MarketBoard.GetCityName(cid).ToUpper()}{badge} (+100 Altın)</b></color>", _smallTextStyle);
+                    $"<color=#88ff99><b>► {CityEn(cid).ToUpper()}{badge} (+100 Gold)</b></color>", _smallTextStyle);
                 GUI.Label(new Rect(gx + 20f, ty + 22f, gw - 40f, 20f),
-                    $"<b>İstenen:</b> {_market.GetCityOrderProgress(cid)}", _smallTextStyle);
+                    $"<b>Needs:</b> {OrderProgressEn(cid)}", _smallTextStyle);
                 GUI.Label(new Rect(gx + 20f, ty + 41f, gw - 40f, 20f),
-                    $"<color=#ffdd88><b>Nasıl:</b> {MarketBoard.GetCityOrderHowTo(cid)}</color>", _smallTextStyle);
+                    $"<color=#ffdd88><b>Tip:</b> {OrderHowToEn(cid)}</color>", _smallTextStyle);
 
                 ty += 69f;
                 if (shownActive == 0) firstShown = c;
@@ -1394,43 +1445,42 @@ namespace IronCaravan.Runtime
                 if (_market.IsAllCitiesRevived)
                 {
                     GUI.Label(new Rect(gx + 20f, ty + 18f, gw - 40f, 52f),
-                        "<color=#66ff88><b>TEBRİKLER! TÜM 5 ŞEHİR GÖREVİNİ TAMAMLADINIZ!</b></color>", _textStyle);
+                        "<color=#66ff88><b>VICTORY! ALL 5 CITY ORDERS COMPLETED!</b></color>", _textStyle);
                 }
                 else if (seats == 0 && cargoCap == 0)
                 {
                     GUI.Label(new Rect(gx + 20f, ty + 8f, gw - 40f, 24f),
-                        "<color=#ffdd66><b>ADIM 1: Önce Trenine Vagon Tak!</b></color>", _textStyle);
+                        "<color=#ffdd66><b>STEP 1: Attach Wagons (DoublyLinkedList)!</b></color>", _textStyle);
                     GUI.Label(new Rect(gx + 20f, ty + 34f, gw - 40f, 46f),
-                        "<b>[1]</b> Kargo Vagonu (80 Altın) veya <b>[2]</b> Yolcu Vagonu (50 Altın) al — sonra <b>[Pazar [P]]</b>'den görev seç!",
+                        "Press <b>[2]</b> Passenger Wagon (50g) & <b>[1]</b> Cargo Wagon (80g), then accept an order in <b>[Market [P]]</b>!",
                         _smallTextStyle);
                 }
                 else
                 {
                     GUI.Label(new Rect(gx + 20f, ty + 8f, gw - 40f, 24f),
-                        "<color=#ffdd66><b>ADIM 2: Henüz aktif bir görevin yok!</b></color>", _textStyle);
+                        "<color=#ffdd66><b>STEP 2: No active city order yet!</b></color>", _textStyle);
                     GUI.Label(new Rect(gx + 20f, ty + 34f, gw - 40f, 46f),
-                        "Üstteki <b>[Pazar [P]]</b> butonuna tıkla ve açık olan şehir görevlerinden birini seçerek <b>+100 Altın</b> kazan!",
+                        "Open <b>[Market [P]]</b> above and accept an open city order to earn <b>+100 Gold</b>!",
                         _smallTextStyle);
                 }
             }
 
-            // En altta son altın hareketi + Kanyon Köprüsü kısa durumu
             GUI.DrawTexture(new Rect(gx + 12f, gy + gh - 52f, gw - 24f, 1f), _borderSubtleTex);
             string lastGold = _market.GoldLogCount > 0
-                ? $"Son Hareket: {_market.GetGoldLog(0)}"
-                : "<color=#99b8cc>Yolcu (+30 Altın) ve Ticaret (2x kâr) ile altın kazan!</color>";
+                ? $"Last: {TranslateGoldLogEn(_market.GetGoldLog(0))}"
+                : "<color=#99b8cc>Earn Gold from Guests (+30g) & 2x City Trade!</color>";
             GUI.Label(new Rect(gx + 14f, gy + gh - 48f, gw - 28f, 22f), lastGold, _smallTextStyle);
 
             string bridgeLine = (_bridgesBuilt[0] && _bridgesBuilt[1])
-                ? "<color=#66ff88><b>[✓] Her 2 Kanyon Köprüsü de açık (2/2)!</b></color>"
-                : $"<color=#ffbb66>Köprüler: {(_bridgesBuilt[0] ? 1 : 0) + (_bridgesBuilt[1] ? 1 : 0)}/2 kurulu · {(totalActive > 2 ? $"+{totalActive - 2} diğer görev [P]" : "[Köprü [K]]")}</color>";
+                ? "<color=#66ff88><b>[✓] Both Canyon Bridges Built (2/2)!</b></color>"
+                : $"<color=#ffbb66>Bridges: {(_bridgesBuilt[0] ? 1 : 0) + (_bridgesBuilt[1] ? 1 : 0)}/2 built · {(totalActive > 2 ? $"+{totalActive - 2} more in [P]" : "[Bridge [K]]")}</color>";
             GUI.Label(new Rect(gx + 14f, gy + gh - 26f, gw - 28f, 22f), bridgeLine, _smallTextStyle);
         }
 
         private void DrawMainMenu(float x, float y, float w, float h)
         {
             GUI.Label(new Rect(x + 40f, y + 66f, w - 80f, 30f),
-                "<color=#cce2ff>Gitmek istediğiniz ekrana <b>fareyle tıklayın</b> veya <b>sayı tuşlarına</b> basın:</color>",
+                "<color=#cce2ff>Click a screen or press a number key (managed by <b>UIScreenStack / ArrayStack</b>):</color>",
                 _textStyle);
 
             float bx = x + 130f;
@@ -1438,19 +1488,19 @@ namespace IronCaravan.Runtime
             float bh = 54f;
             float by = y + 114f;
 
-            if (DrawButton(new Rect(bx, by, bw, bh), "[4]   5 ŞEHİRLİ BOZKIR HARİTASI   (Rota Seç & Akıllı Rota)", _btnGreenTex, _btnGreenHoverTex))
+            if (DrawButton(new Rect(bx, by, bw, bh), "[4]   5-CITY STEPPE MAP   (Dijkstra + MinHeap + BFS)", _btnGreenTex, _btnGreenHoverTex))
                 _screenStack.Open(ScreenMap);
 
-            if (DrawButton(new Rect(bx, by + 68f, bw, bh), "[3]   PAZAR & 5 ŞEHİR GÖREVLERİ   (Al / Sat / MergeSort)", _btnAmberTex, _btnAmberHoverTex))
+            if (DrawButton(new Rect(bx, by + 68f, bw, bh), "[3]   MARKET & 5 CITY ORDERS   (MergeSort + ArrayStack)", _btnAmberTex, _btnAmberHoverTex))
                 _screenStack.Open(ScreenMarket);
 
-            if (DrawButton(new Rect(bx, by + 136f, bw, bh), "[1]   KANYON RAY EDİTÖRÜ   (Köprü Kur + Ctrl+Z Undo)", _btnBlueTex, _btnBlueHoverTex))
+            if (DrawButton(new Rect(bx, by + 136f, bw, bh), "[1]   CANYON TRACK EDITOR   (Command Pattern + Undo/Redo)", _btnBlueTex, _btnBlueHoverTex))
                 _screenStack.Open(ScreenCanyon);
 
-            if (DrawButton(new Rect(bx, by + 204f, bw, bh), "[2]   KONTROLLER & YARDIM REHBERİ", _btnBlueTex, _btnBlueHoverTex))
+            if (DrawButton(new Rect(bx, by + 204f, bw, bh), "[2]   CONTROLS & DATA STRUCTURES GUIDE", _btnBlueTex, _btnBlueHoverTex))
                 _screenStack.Open(ScreenHelp);
 
-            if (DrawButton(new Rect(bx, by + 286f, bw, 48f), "[Esc]   OYUNA GERİ DÖN", _btnRedTex, _btnRedHoverTex))
+            if (DrawButton(new Rect(bx, by + 286f, bw, 48f), "[Esc]   RESUME GAME", _btnRedTex, _btnRedHoverTex))
             {
                 _screenStack.CloseAll();
                 _isScreenStackOpen = false;
@@ -1459,10 +1509,9 @@ namespace IronCaravan.Runtime
 
         private void DrawCanyonEditor(float x, float y, float w)
         {
-            // Üstte 2 Kanyon Köprüsü arasında geçiş sekmeleri!
             float tabY = y + 58f;
-            string tab0 = _bridgesBuilt[0] ? "✓ Köprü 1: Güney (Değirmenköy-Demirkaya)" : "Köprü 1: Güney (Değirmenköy-Demirkaya)";
-            string tab1 = _bridgesBuilt[1] ? "✓ Köprü 2: Kuzey (Demirkaya-Kömürtepe)"   : "Köprü 2: Kuzey (Demirkaya-Kömürtepe)";
+            string tab0 = _bridgesBuilt[0] ? "✓ Bridge 1: South (Millhaven - Ironrock)" : "Bridge 1: South (Millhaven - Ironrock)";
+            string tab1 = _bridgesBuilt[1] ? "✓ Bridge 2: North (Ironrock - Coalpeak)"  : "Bridge 2: North (Ironrock - Coalpeak)";
             if (DrawButton(new Rect(x + 28f, tabY, 396f, 30f), tab0,
                 _editingCanyonIndex == 0 ? _btnAmberTex : _btnBlueTex, _btnAmberHoverTex, 13))
             {
@@ -1476,12 +1525,12 @@ namespace IronCaravan.Runtime
 
             bool isDone = _bridgesBuilt[_editingCanyonIndex];
             string statusLine = isDone
-                ? "<color=#66ff88><b>BU KANYON KÖPRÜSÜ TAMAMLANDI! 3D demir köprü açıldı!</b></color>"
+                ? "<color=#66ff88><b>BRIDGE COMPLETE (BFS Verified)! The 3D canyon bridge is now open!</b></color>"
                 : $"<color=#ffdd66>{_editorFeedback}</color>";
 
             GUI.Label(new Rect(x + 28f, y + 94f, w - 56f, 24f), statusLine, _textStyle);
             GUI.Label(new Rect(x + 28f, y + 118f, w - 56f, 22f),
-                $"<b>Undo Yığını:</b> {_history.UndoCount}   |   <b>Redo Yığını:</b> {_history.RedoCount}   |   <color=#aaddff>Karelere <b>fareyle tıklayıp</b> ray döşeyin!</color>",
+                $"<b>Undo Stack:</b> {_history.UndoCount}   |   <b>Redo Stack:</b> {_history.RedoCount}   |   <color=#aaddff>Click tiles to lay tracks (<b>ArrayStack O(1)</b>)!</color>",
                 _smallTextStyle);
 
             float tileSize = 58f;
@@ -1511,9 +1560,9 @@ namespace IronCaravan.Runtime
 
                     string label = kind switch
                     {
-                        TileKind.Start => "BAŞ",
-                        TileKind.Goal  => "ŞEHİR",
-                        TileKind.Rock  => "KAYA",
+                        TileKind.Start => "START",
+                        TileKind.Goal  => "CITY",
+                        TileKind.Rock  => "ROCK",
                         TileKind.Track => "=== ",
                         _              => ""
                     };
@@ -1523,13 +1572,13 @@ namespace IronCaravan.Runtime
             }
 
             float ctrlY = startY + _grid.Height * (tileSize + gap) + 14f;
-            if (DrawButton(new Rect(x + 220f, ctrlY, 200f, 38f), "↩  Geri Al (Undo) [Z]", _btnAmberTex, _btnAmberHoverTex))
+            if (DrawButton(new Rect(x + 220f, ctrlY, 200f, 38f), "↩  Undo [Z]", _btnAmberTex, _btnAmberHoverTex))
             {
-                if (_history.Undo()) { SyncBridgeState(); _editorFeedback = "Son hamle geri alındı."; }
+                if (_history.Undo()) { SyncBridgeState(); _editorFeedback = "Undo applied (ArrayStack O(1))."; }
             }
-            if (DrawButton(new Rect(x + 440f, ctrlY, 200f, 38f), "↪  İleri Al (Redo) [Y]", _btnBlueTex, _btnBlueHoverTex))
+            if (DrawButton(new Rect(x + 440f, ctrlY, 200f, 38f), "↪  Redo [Y]", _btnBlueTex, _btnBlueHoverTex))
             {
-                if (_history.Redo()) { SyncBridgeState(); _editorFeedback = "Hamle tekrar uygulandı."; }
+                if (_history.Redo()) { SyncBridgeState(); _editorFeedback = "Redo applied (ArrayStack O(1))."; }
             }
         }
 
@@ -1539,49 +1588,46 @@ namespace IronCaravan.Runtime
             float ty = y + 82f;
             float lh = 34f;
 
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[W / S]</b>  Treni İleri / Geri Sür (Kavisli Dallanan Raylar)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[M]</b>  <color=#88ff99><b>5 Şehirli Görsel Harita</b></color> — Şehir sembolüne tıkla, Akıllı Rota kur!", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[Tab]</b>  Ana Menü · Pazar & 5 Şehir Görevi · Kanyon Ray Editörü", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[1 / 2 / 3]</b>  Kargo (80 Altın) · Yolcu (50 Altın) · Zırhlı Top Vagonu (120 Altın)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[4 / 5]</b>  Kuyruk veya Ortadaki Vagonu Sök (%50 hurda iade)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[E / F]</b>  5 Şehir Peronunda Yolcu Çağır / İndir-Bindir (+30 Altın/yolcu)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[C]</b>  Vagonları LinkedList MergeSort ile Otomatik Sırala (Auto-Arrange)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[Q] + FARE TIKLAMA</b>  Haydut Araçlarına Zırhlı Vagon Topuyla Ateş Et (+25 Altın)", _textStyle); ty += lh;
-            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[Shift] (Basılı Tut)</b>  <color=#66ffcc>Zaman Pusulası — Son 10 saniyeyi geriye sar!</color>", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[W / S]</b>  Drive Forward / Reverse along 5-city curved railway", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[M]</b>  <color=#88ff99><b>5-City Visual Map</b></color> — Dijkstra (MinHeap) + BFS shortest path", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[P] / [K] / [Tab]</b>  Market (MergeSort) · Canyon Bridge (ArrayStack Undo) · Menu Stack", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[1 / 2 / 3]</b>  Cargo (80g) · Passenger (50g) · Armored Turret (120g) — DoublyLinkedList", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[4 / 5] / [X]</b>  Detach Wagon (50% scrap) · Split Caravan O(1) (SplitAfter / Concat)", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[E / F]</b>  Call & Board/Drop Guests — RingQueue FIFO + Lazy Cancel + ObjectPool", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[C]</b>  Auto-Arrange Wagons using LinkedList MergeSort (No Array Copy!)", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[Q] + MOUSE CLICK</b>  Shoot Bandit Carts via Physics.RaycastNonAlloc (+25g)", _textStyle); ty += lh;
+            GUI.Label(new Rect(x + 48f, ty, w - 96f, 28f), "<b>[Shift] (Hold)</b>  <color=#66ffcc>Time Compass — 10s Zero-GC Rewind (500-slot RingBuffer)</color>", _textStyle); ty += lh;
             GUI.Label(new Rect(x + 48f, ty + 10f, w - 96f, 44f),
-                "<color=#ffdd66><b>OYUNUN AMACI:</b> 5 şehri dolaşın, ucuz ürünleri pahalı şehirlerde satarak tüm 5 şehir sipariş görevini tamamlayın ve Bozkır Demiryolunu canlandırın!</color>",
+                "<color=#ffdd66><b>GOAL:</b> Trade across all 5 steppe cities, complete every city's order (+100 Gold each), and revive the entire railway!</color>",
                 _textStyle);
         }
 
-        // PAZAR & 5 ŞEHİR GÖREVLERİ EKRANI (BÜYÜK, OKUNAKLI, TAM RENKLİ BUTONLARLA!)
         private void DrawMarketScreen(float x, float y, float w)
         {
             CityId city = GetCurrentCity();
             int cargoCap = _locomotive != null ? _locomotive.CargoCapacity : 0;
 
-            // 1. ÜST DURUM BANDI
             if (_market.IsAllCitiesRevived)
             {
                 DrawPanel(new Rect(x + 24f, y + 58f, w - 48f, 34f), _victoryBgTex, _borderGoldTex, 1f);
                 GUI.Label(new Rect(x + 34f, y + 62f, w - 68f, 26f),
-                    "<color=#ffffff><b>ZAFER! TÜM 5 BOZKIR ŞEHRİNİN SİPARİŞLERİNİ TAMAMLADINIZ!</b></color>",
+                    "<color=#ffffff><b>VICTORY! ALL 5 STEPPE CITIES HAVE BEEN REVIVED!</b></color>",
                     _centerBoldStyle);
             }
             else
             {
                 GUI.Label(new Rect(x + 26f, y + 58f, 340f, 28f),
-                    $"<color=#88ff99><b>ŞEHİR: {MarketBoard.GetCityName(city).ToUpper()}</b></color>", _textStyle);
+                    $"<color=#88ff99><b>CITY: {CityEn(city).ToUpper()}</b></color>", _textStyle);
                 if (_iconCoin != null)
                     GUI.DrawTexture(new Rect(x + 372f, y + 60f, 22f, 22f), _iconCoin);
                 GUI.Label(new Rect(x + 400f, y + 58f, 440f, 28f),
-                    $"<color=#ffdd55><b>{_market.Gold} ALTIN</b></color>   |   <b>KARGO: {_market.TotalInventoryWeight}/{cargoCap} Ton</b>",
+                    $"<color=#ffdd55><b>{_market.Gold} GOLD</b></color>   |   <b>CARGO: {_market.TotalInventoryWeight}/{cargoCap} Tons</b>",
                     _textStyle);
             }
 
-            // 2. 5 ŞEHRİN TAMAMI İÇİN TIKLANABİLİR GÖREV KARTI (Yalnızca [M]'de AÇIK seçili güzergah görevi alınabilir!)
             DrawPanel(new Rect(x + 24f, y + 90f, w - 48f, 152f), _cardBgTex, _borderSubtleTex, 1f);
             GUI.Label(new Rect(x + 34f, y + 95f, w - 68f, 22f),
-                "<color=#ffdd55><b>ŞEHİR GÖREVLERİ — Her şehrin istediği malları başka şehirden alıp O ŞEHİRDE SATARAK tamamla (+100 Altın):</b></color>",
+                "<color=#ffdd55><b>CITY ORDERS — Buy requested goods cheap elsewhere and SELL THEM AT THAT CITY (+100 Gold):</b></color>",
                 _smallTextStyle);
 
             float qy = y + 120f;
@@ -1597,65 +1643,64 @@ namespace IronCaravan.Runtime
                 string cityPrefix = isHere ? "<color=#88ff99>► </color>" : "  ";
                 string progText;
                 if (!unlocked)
-                    progText = "<color=#778899>KİLİTLİ — Komşu şehre ulaştığınızda açılır</color>";
+                    progText = "<color=#778899>LOCKED — Unlocks when visiting a neighboring city</color>";
                 else if (revived)
-                    progText = "<color=#66ff88><b>CANLANDIRILDI! (+100 Altın Alındı)</b></color>";
+                    progText = "<color=#66ff88><b>REVIVED! (+100 Gold Earned)</b></color>";
                 else if (!accepted && !onOpenRoute)
-                    progText = "<color=#99aabb>Bu yol şu an kapalı — görevi almak için [M] Haritadan seç!</color>";
+                    progText = "<color=#99aabb>Route closed — select this city on [M] Map to unlock order!</color>";
                 else
-                    progText = _market.GetCityOrderProgress(cid);
+                    progText = OrderProgressEn(cid);
 
-                GUI.Label(new Rect(x + 34f, qy, 210f, 22f), $"{cityPrefix}<b>{_market.GetCityOrderTitle(cid)}</b>", _smallTextStyle);
+                GUI.Label(new Rect(x + 34f, qy, 210f, 22f), $"{cityPrefix}<b>{OrderTitleEn(cid)}</b>", _smallTextStyle);
                 GUI.Label(new Rect(x + 248f, qy, 385f, 22f), progText, _smallTextStyle);
 
                 if (!unlocked)
                 {
-                    DrawDisabledButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "KİLİTLİ", 12);
+                    DrawDisabledButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "LOCKED", 12);
                 }
                 else if (!accepted && !revived)
                 {
                     if (onOpenRoute)
                     {
-                        if (DrawButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "Görevi Al (+100)", _btnAmberTex, _btnAmberHoverTex, 13))
+                        if (DrawButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "Accept Order (+100)", _btnAmberTex, _btnAmberHoverTex, 13))
                         {
                             _market.AcceptOrder(cid);
-                            _marketFeedback = $"{MarketBoard.GetCityName(cid)} siparişi kabul edildi! Ucuz malları alıp yola çıkın.";
-                            PushBigBanner($"GÖREV KABUL EDİLDİ: {MarketBoard.GetCityName(cid)} ({_market.GetCityOrderProgress(cid)})!", false);
+                            _marketFeedback = $"{CityEn(cid)} order accepted! Buy cheap goods and deliver them.";
+                            PushBigBanner($"ORDER ACCEPTED: {CityEn(cid)} ({OrderProgressEn(cid)})!", false);
                         }
                     }
                     else
                     {
-                        DrawDisabledButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "Kapalı Hat ([M])", 12);
+                        DrawDisabledButton(new Rect(x + w - 210f, qy - 1f, 174f, 22f), "Route Closed ([M])", 12);
                     }
                 }
                 else if (!revived)
                 {
-                    GUI.Label(new Rect(x + w - 210f, qy, 174f, 22f), "<color=#66ff88><b>GÖREV AKTİF</b></color>", _centerBoldStyle);
+                    GUI.Label(new Rect(x + w - 210f, qy, 174f, 22f), "<color=#66ff88><b>ACTIVE</b></color>", _centerBoldStyle);
                 }
                 else
                 {
-                    GUI.Label(new Rect(x + w - 210f, qy, 174f, 22f), "<color=#ffdd55><b>TAMAMLANDI</b></color>", _centerBoldStyle);
+                    GUI.Label(new Rect(x + w - 210f, qy, 174f, 22f), "<color=#ffdd55><b>COMPLETED</b></color>", _centerBoldStyle);
                 }
 
                 qy += 24f;
             }
 
-            // 3. GERİ BİLDİRİM (+ VAGON DOLU / YETERSİZ ALTIN uyarısı KIRMIZI/ALTIN YANIP SÖNER!)
             if (cargoCap == 0 && _locomotive != null)
             {
                 DrawPanel(new Rect(x + 24f, y + 243f, w - 266f, 28f), _bannerWarnBgTex, _pulseGoldTex, 1.5f);
                 GUI.Label(new Rect(x + 32f, y + 246f, w - 282f, 22f),
-                    "<color=#ffeb77><b>Mal almak için Kargo Vagonu lazım! Hemen buradan tak →</b></color>", _smallTextStyle);
-                if (DrawButton(new Rect(x + w - 238f, y + 243f, 214f, 28f), "+ Kargo Vagonu Al (80)", _btnGreenTex, _btnGreenHoverTex, 13))
+                    "<color=#ffeb77><b>You need a Cargo Wagon to buy goods! Attach one here -></b></color>", _smallTextStyle);
+                if (DrawButton(new Rect(x + w - 238f, y + 243f, 214f, 28f), "+ Buy Cargo Wagon (80)", _btnGreenTex, _btnGreenHoverTex, 13))
                 {
                     _locomotive.BuyCargoWagonFromUI();
-                    SetMarketNotice("✓ Kargo Vagonu (10 Ton) takıldı! Artık yeşil (UCUZ) malları alabilirsin.", isAlert: false);
+                    SetMarketNotice("✓ Cargo Wagon (10t) attached! You can now buy cheap (green) goods.", isAlert: false);
                 }
             }
             else if (_marketFeedbackIsAlert && _marketAlertTimer > 0f)
             {
                 float mPulse = Mathf.PingPong(Time.unscaledTime * 5.0f, 1f);
-                bool showBuyWagonBtn = _locomotive != null && _marketFeedback.Contains("VAGON DOLU");
+                bool showBuyWagonBtn = _locomotive != null && _marketFeedback.Contains("CARGO FULL");
                 float boxW = showBuyWagonBtn ? (w - 266f) : (w - 48f);
 
                 DrawPanel(new Rect(x + 24f, y + 242f, boxW, 29f),
@@ -1664,10 +1709,10 @@ namespace IronCaravan.Runtime
                 GUI.Label(new Rect(x + 30f, y + 245f, boxW - 12f, 23f),
                     $"<color=#fff299><b>{_marketFeedback}</b></color>", _centerBoldStyle);
 
-                if (showBuyWagonBtn && DrawButton(new Rect(x + w - 236f, y + 242f, 212f, 29f), "+ Kargo Vagonu Al (80)", _btnGreenTex, _btnGreenHoverTex, 13))
+                if (showBuyWagonBtn && DrawButton(new Rect(x + w - 236f, y + 242f, 212f, 29f), "+ Buy Cargo Wagon (80)", _btnGreenTex, _btnGreenHoverTex, 13))
                 {
                     _locomotive.BuyCargoWagonFromUI();
-                    SetMarketNotice($"✓ Ekstra Kargo Vagonu (+10 Ton) takıldı! Yeni kapasite: {_locomotive.CargoCapacity} Ton.", isAlert: false);
+                    SetMarketNotice($"✓ Extra Cargo Wagon (+10t) attached! Capacity: {_locomotive.CargoCapacity} Tons.", isAlert: false);
                 }
             }
             else
@@ -1676,40 +1721,40 @@ namespace IronCaravan.Runtime
             }
 
             float sortY = y + 273f;
-            GUI.Label(new Rect(x + 26f, sortY + 4f, 155f, 24f), "<b>Sırala (MergeSort):</b>", _smallTextStyle);
-            if (DrawButton(new Rect(x + 185f, sortY, 128f, 30f), "Fiyat ↑ [1]", _btnBlueTex, _btnBlueHoverTex, 14))
+            GUI.Label(new Rect(x + 26f, sortY + 4f, 155f, 24f), "<b>Sort (MergeSort):</b>", _smallTextStyle);
+            if (DrawButton(new Rect(x + 185f, sortY, 128f, 30f), "Price ↑ [1]", _btnBlueTex, _btnBlueHoverTex, 14))
             {
                 _market.SortByPrice(city);
-                _marketSortMode = "Fiyat";
-                _marketFeedback = "Tablo Fiyata göre MergeSort ile sıralandı.";
+                _marketSortMode = "Price";
+                _marketFeedback = "Sorted by Price using stable custom MergeSort O(n log n).";
             }
-            if (DrawButton(new Rect(x + 321f, sortY, 136f, 30f), "Ağırlık ↑ [2]", _btnBlueTex, _btnBlueHoverTex, 14))
+            if (DrawButton(new Rect(x + 321f, sortY, 136f, 30f), "Weight ↑ [2]", _btnBlueTex, _btnBlueHoverTex, 14))
             {
                 _market.SortByWeight();
-                _marketSortMode = "Ağırlık";
-                _marketFeedback = "Tablo Ağırlığa göre MergeSort ile sıralandı.";
+                _marketSortMode = "Weight";
+                _marketFeedback = "Sorted by Weight using stable custom MergeSort O(n log n).";
             }
-            if (DrawButton(new Rect(x + 465f, sortY, 168f, 30f), "Yerel Nadirlik ↓ [3]", _btnBlueTex, _btnBlueHoverTex, 14))
+            if (DrawButton(new Rect(x + 465f, sortY, 168f, 30f), "Local Rarity ↓ [3]", _btnBlueTex, _btnBlueHoverTex, 14))
             {
                 _market.SortByRarityDescending(city);
-                _marketSortMode = "Nadirlik";
-                _marketFeedback = "Tablo bu şehirdeki kıtlık/nadirliğe göre sıralandı.";
+                _marketSortMode = "Rarity";
+                _marketFeedback = "Sorted by local scarcity/rarity using stable custom MergeSort.";
             }
-            GUI.Label(new Rect(x + 645f, sortY + 4f, 200f, 24f), $"<color=#ffdd66>Aktif: {_marketSortMode}</color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 645f, sortY + 4f, 200f, 24f), $"<color=#ffdd66>Active: {_marketSortMode}</color>", _smallTextStyle);
 
-            // 4. PAZAR TABLOSU BAŞLIKLARI & SATIRLARI
             float rowY = y + 310f;
-            GUI.Label(new Rect(x + 32f,  rowY, 100f, 22f), "<color=#ffdd55><b>ÜRÜN</b></color>", _smallTextStyle);
-            GUI.Label(new Rect(x + 136f, rowY, 90f,  22f), "<color=#ffdd55><b>FİYAT</b></color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 32f,  rowY, 100f, 22f), "<color=#ffdd55><b>GOOD</b></color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 136f, rowY, 90f,  22f), "<color=#ffdd55><b>PRICE</b></color>", _smallTextStyle);
             GUI.Label(new Rect(x + 228f, rowY, 55f,  22f), "<color=#ffdd55><b>TON</b></color>", _smallTextStyle);
-            GUI.Label(new Rect(x + 286f, rowY, 100f, 22f), "<color=#ffdd55><b>NADİRLİK</b></color>", _smallTextStyle);
-            GUI.Label(new Rect(x + 390f, rowY, 240f, 22f), "<color=#ffdd55><b>DURUM / ÇANTA</b></color>", _smallTextStyle);
-            GUI.Label(new Rect(x + 640f, rowY, 200f, 22f), "<color=#ffdd55><b>İŞLEM</b></color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 286f, rowY, 100f, 22f), "<color=#ffdd55><b>RARITY</b></color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 390f, rowY, 240f, 22f), "<color=#ffdd55><b>STATUS / CARGO</b></color>", _smallTextStyle);
+            GUI.Label(new Rect(x + 640f, rowY, 200f, 22f), "<color=#ffdd55><b>ACTION</b></color>", _smallTextStyle);
 
             rowY += 24f;
             for (int i = 0; i < _market.MarketCount; i++)
             {
                 var item = _market.GetMarketItem(i);
+                string enGood = GoodEn(item.Name);
                 bool selected = i == _selectedMarketRow;
 
                 if (selected)
@@ -1723,45 +1768,44 @@ namespace IronCaravan.Runtime
                 int inBag = _market.CountInInventory(item.Name);
                 bool needed = _market.IsNeededForOrder(item.Name);
 
-                string rarityTag = rarityHere == 3 ? "<color=#ff99ff>Çok Nadir</color>"
-                                 : rarityHere == 2 ? "<color=#ffdd88>Nadir</color>"
-                                 : "<color=#88ff99>Bol (1)</color>";
+                string rarityTag = rarityHere == 3 ? "<color=#ff99ff>Very Rare</color>"
+                                 : rarityHere == 2 ? "<color=#ffdd88>Rare</color>"
+                                 : "<color=#88ff99>Plentiful</color>";
 
                 bool wantedHere = _market.IsOrderAccepted(city) && !_market.IsCityRevived(city) && IsGoodWantedByCity(item.Name, city);
                 string badge;
                 if (inBag > 0 && wantedHere)
-                    badge = $"<color=#ffee55><b>★ GÖREV MALI ({inBag}) — SAT!</b></color>";
+                    badge = $"<color=#ffee55><b>★ ORDER ITEM ({inBag}) — SELL!</b></color>";
                 else if (inBag > 0 && !isCheap)
-                    badge = $"<color=#ffbb66><b>ÇANTADA ({inBag}) → 2x SAT!</b></color>";
+                    badge = $"<color=#ffbb66><b>IN CARGO ({inBag}) -> SELL 2x!</b></color>";
                 else if (inBag > 0)
-                    badge = $"<color=#66ffcc><b>ÇANTADA ({inBag} adet)</b></color>";
+                    badge = $"<color=#66ffcc><b>IN CARGO ({inBag} pcs)</b></color>";
                 else if (isCheap && needed)
-                    badge = "<color=#66ff88><b>UCUZ & GÖREVDE LAZIM!</b></color>";
+                    badge = "<color=#66ff88><b>CHEAP & NEEDED FOR ORDER!</b></color>";
                 else if (isCheap)
-                    badge = "<color=#99ff99>UCUZ (Burada Bol)</color>";
+                    badge = "<color=#99ff99>CHEAP (Local Supply)</color>";
                 else
-                    badge = "<color=#ff8877>2x PAHALI (Başka Şehirde Al)</color>";
+                    badge = "<color=#ff8877>2x SCARCE (Buy Elsewhere)</color>";
 
                 bool canAfford = _market.Gold >= priceHere;
                 bool fitsCargo = cargoCap > 0 && (_market.TotalInventoryWeight + item.Weight <= cargoCap);
                 string priceLabel = (isCheap && !canAfford)
-                    ? $"<color=#ff8877><b>{priceHere} Altın</b></color>"
-                    : $"{priceHere} Altın";
+                    ? $"<color=#ff8877><b>{priceHere} Gold</b></color>"
+                    : $"{priceHere} Gold";
 
-                GUI.Label(new Rect(x + 32f,  rowY + 3f, 100f, 24f), $"<b>{item.Name}</b>", _textStyle);
+                GUI.Label(new Rect(x + 32f,  rowY + 3f, 100f, 24f), $"<b>{enGood}</b>", _textStyle);
                 GUI.Label(new Rect(x + 136f, rowY + 3f, 90f,  24f), priceLabel, _textStyle);
                 GUI.Label(new Rect(x + 228f, rowY + 3f, 55f,  24f), $"{item.Weight}t", _textStyle);
                 GUI.Label(new Rect(x + 286f, rowY + 3f, 100f, 24f), rarityTag, _smallTextStyle);
                 GUI.Label(new Rect(x + 390f, rowY + 3f, 245f, 24f), badge, _smallTextStyle);
 
-                // [+ Al] Butonu — Fiyat, boş yer ve yerel üretime göre görsel olarak değişir!
                 if (!isCheap)
                 {
-                    DrawDisabledButton(new Rect(x + 640f, rowY, 92f, 28f), "Üretilmez", 12);
+                    DrawDisabledButton(new Rect(x + 640f, rowY, 92f, 28f), "Scarce", 12);
                 }
                 else if (!canAfford)
                 {
-                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "<color=#ff9988>Altın Yok</color>", _btnDisabledTex, _btnDisabledTex, 12))
+                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "<color=#ff9988>No Gold</color>", _btnDisabledTex, _btnDisabledTex, 12))
                     {
                         _selectedMarketRow = i;
                         BuyMarketItemAt(i);
@@ -1769,7 +1813,7 @@ namespace IronCaravan.Runtime
                 }
                 else if (!fitsCargo)
                 {
-                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "<color=#ffdd88>Yer Yok</color>", _btnRedTex, _btnRedHoverTex, 12))
+                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "<color=#ffdd88>Full!</color>", _btnRedTex, _btnRedHoverTex, 12))
                     {
                         _selectedMarketRow = i;
                         BuyMarketItemAt(i);
@@ -1777,17 +1821,16 @@ namespace IronCaravan.Runtime
                 }
                 else
                 {
-                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "+ Al", _btnGreenTex, _btnGreenHoverTex, 14))
+                    if (DrawButton(new Rect(x + 640f, rowY, 92f, 28f), "+ Buy", _btnGreenTex, _btnGreenHoverTex, 14))
                     {
                         _selectedMarketRow = i;
                         BuyMarketItemAt(i);
                     }
                 }
 
-                // [- Sat] Butonu
                 if (inBag > 0)
                 {
-                    if (DrawButton(new Rect(x + 740f, rowY, 96f, 28f), "- Sat",
+                    if (DrawButton(new Rect(x + 740f, rowY, 96f, 28f), "- Sell",
                         !isCheap ? _btnAmberTex : _btnRedTex,
                         !isCheap ? _btnAmberHoverTex : _btnRedHoverTex, 14))
                     {
@@ -1795,48 +1838,44 @@ namespace IronCaravan.Runtime
                         {
                             _soldAtCityVisit = (int)city;
                             if (bonus)
-                                SetMarketNotice($"★ GÖREV TAMAMLANDI! {item.Name} satıldı (+{earned} Altın, +100 Bonus dahil)!", isAlert: false);
+                                SetMarketNotice($"★ ORDER COMPLETED! {enGood} sold (+{earned} Gold, incl. +100 Bonus)!", isAlert: false);
                             else if (!_market.IsOrderAccepted(city) && !_market.IsCityRevived(city) && IsGoodWantedByCity(item.Name, city))
-                                SetMarketNotice($"⚠️ {MarketBoard.GetCityName(city)} görevini almadan sattın! [Satışı Geri Al [U]] ile geri alıp önce görevi kabul et!", isAlert: true);
+                                SetMarketNotice($"Sold before accepting {CityEn(city)}'s order! Use [Undo Sale [U]] -> Accept Order -> Sell!", isAlert: true);
                             else
-                                SetMarketNotice($"✓ 1 adet {item.Name} satıldı (+{earned} Altın)!", isAlert: false);
+                                SetMarketNotice($"✓ Sold 1 {enGood} (+{earned} Gold)!", isAlert: false);
                         }
                     }
                 }
                 else
                 {
-                    DrawDisabledButton(new Rect(x + 740f, rowY, 96f, 28f), "- Sat", 14);
+                    DrawDisabledButton(new Rect(x + 740f, rowY, 96f, 28f), "- Sell", 14);
                 }
 
                 rowY += 34f;
             }
 
-            // 5. ALT İŞLEM BUTONLARI (4 Net Buton: Auto-Load · Alım İptal · Satış Geri Al · Toplu Sat)
             float actionY = y + 544f;
-            if (DrawButton(new Rect(x + 24f,  actionY, 200f, 38f), "Auto-Load (Ucuz) [G]", _btnAmberTex, _btnAmberHoverTex, 14))
+            if (DrawButton(new Rect(x + 24f,  actionY, 200f, 38f), "Auto-Load (Cheap) [G]", _btnAmberTex, _btnAmberHoverTex, 14))
                 AutoLoadAtCurrentCity();
 
-            if (DrawButton(new Rect(x + 234f, actionY, 194f, 38f), "Alımı İptal Et [R]", _btnRedTex, _btnRedHoverTex, 14))
+            if (DrawButton(new Rect(x + 234f, actionY, 194f, 38f), "Undo Buy [R]", _btnRedTex, _btnRedHoverTex, 14))
                 RefundLastPurchase();
 
             int undoSales = _market.UndoableSaleCount;
             if (undoSales > 0)
             {
-                if (DrawButton(new Rect(x + 438f, actionY, 206f, 38f), $"Satışı Geri Al ({undoSales}) [U]", _btnBlueTex, _btnBlueHoverTex, 14))
+                if (DrawButton(new Rect(x + 438f, actionY, 206f, 38f), $"Undo Sale ({undoSales}) [U]", _btnBlueTex, _btnBlueHoverTex, 14))
                     UndoLastSaleAtCurrentCity();
             }
             else
             {
-                DrawDisabledButton(new Rect(x + 438f, actionY, 206f, 38f), "Satışı Geri Al [U]", 13);
+                DrawDisabledButton(new Rect(x + 438f, actionY, 206f, 38f), "Undo Sale [U]", 13);
             }
 
-            if (DrawButton(new Rect(x + 654f, actionY, 202f, 38f), "Tümünü Toplu Sat [V]", _btnGreenTex, _btnGreenHoverTex, 14))
+            if (DrawButton(new Rect(x + 654f, actionY, 202f, 38f), "Sell All Cargo [V]", _btnGreenTex, _btnGreenHoverTex, 14))
                 SellAllAtCurrentCity();
         }
 
-        /* =====================================================================
-           GÖRSEL 2D [M] BOZKIR HARİTASI — 5 ŞEHİR SEMBOLÜ + TREN KONUMU + DİJKSTRA
-           ===================================================================== */
         private void DrawMapScreen(float x, float y, float w)
         {
             int currentCity = _locomotive != null ? SteppeTrackNetwork.GetNearestCity(_locomotive.transform.position, 18f) : _mapStartCity;
@@ -1846,31 +1885,27 @@ namespace IronCaravan.Runtime
                 RecalculateRoutes(applyToTrain: false);
             }
 
-            // 1. GENİŞ VE FERAH 5 ŞEHİRLİ HARİTA TUVALİ (Vali demo kutusu kaldırıldı -> dev harita!)
             Rect mapRect = new Rect(x + 24f, y + 58f, w - 48f, 456f);
             DrawPanel(mapRect, _mapCanvasTex, _borderGoldTex, 2f);
 
-            // Harita içi canlı makas / yönlendirme bandı
             DrawPanel(new Rect(mapRect.x + 10f, mapRect.y + 8f, mapRect.width - 20f, 30f), _bannerInfoBgTex, _borderGoldTex, 1f);
             GUI.Label(new Rect(mapRect.x + 16f, mapRect.y + 10f, mapRect.width - 32f, 26f),
                 $"<color=#ffeb77><b>{_mapSwitchFeedback}</b></color>",
                 _centerBoldStyle);
 
-            // 5 Şehrin Geniş 2D Harita Konumları (Hiçbir hat etiketi şehir kutularına değmez!)
             Vector2[] nodePos =
             {
-                new Vector2(mapRect.x + 125f, mapRect.y + 342f), // 0: Değirmenköy (Sol-Alt)
-                new Vector2(mapRect.x + 175f, mapRect.y + 114f), // 1: Demirkaya   (Sol-Üst)
-                new Vector2(mapRect.x + 415f, mapRect.y + 356f), // 2: Tuzovası    (Orta-Alt)
-                new Vector2(mapRect.x + 722f, mapRect.y + 266f), // 3: İpekhan     (Sağ-Orta)
-                new Vector2(mapRect.x + 558f, mapRect.y + 102f)  // 4: Kömürtepe   (Sağ-Üst)
+                new Vector2(mapRect.x + 125f, mapRect.y + 342f),
+                new Vector2(mapRect.x + 175f, mapRect.y + 114f),
+                new Vector2(mapRect.x + 415f, mapRect.y + 356f),
+                new Vector2(mapRect.x + 722f, mapRect.y + 266f),
+                new Vector2(mapRect.x + 558f, mapRect.y + 102f)
             };
 
             Texture2D[] cityIcons = { _iconWindmill, _iconMine, _iconSalt, _iconDome, _iconCoal };
-            string[] citySpecs = { "Gıda / Değirmen", "Demir / Maden", "Tuz / Havuzlar", "İpek / Kervansaray", "Kömür / Silolar" };
-            string[] edgeHazards = { "KANYON 1", "FIRTINA", "HAYDUT", "FIRTINA", "KANYON 2", "HAYDUT" };
+            string[] citySpecs = { "Food / Mill", "Iron / Mine", "Salt / Pools", "Silk / Keep", "Coal / Silos" };
+            string[] edgeHazards = { "CANYON 1", "STORM", "BANDITS", "STORM", "CANYON 2", "BANDITS" };
 
-            // 2. TÜM 6 DALLANAN RAY HATTINI ÇİZ: Seçilen hat PARLAK YEŞİL (AÇIK), diğer makas kolları KAPALI!
             for (int e = 0; e < SteppeTrackNetwork.TrackEdges.Length; e++)
             {
                 int a = SteppeTrackNetwork.TrackEdges[e].A;
@@ -1889,7 +1924,7 @@ namespace IronCaravan.Runtime
                 if (isStormEdge)
                 {
                     DrawPanel(new Rect(mid.x - 56f, mid.y - 13f, 112f, 26f), _btnRedTex, _borderGoldTex, 1f);
-                    GUI.Label(new Rect(mid.x - 56f, mid.y - 13f, 112f, 26f), "FIRTINA (3x)", _centerBoldStyle);
+                    GUI.Label(new Rect(mid.x - 56f, mid.y - 13f, 112f, 26f), "STORM (3x)", _centerBoldStyle);
                 }
                 else if (isOnRoute)
                 {
@@ -1899,7 +1934,7 @@ namespace IronCaravan.Runtime
                 else if (isClosedDirectBranch)
                 {
                     DrawPanel(new Rect(mid.x - 38f, mid.y - 11f, 76f, 22f), _closedTrackTex, _borderSubtleTex, 1f);
-                    GUI.Label(new Rect(mid.x - 38f, mid.y - 11f, 76f, 22f), "<color=#999999><size=11>✕ KAPALI</size></color>", _centerBoldStyle);
+                    GUI.Label(new Rect(mid.x - 38f, mid.y - 11f, 76f, 22f), "<color=#999999><size=11>✕ CLOSED</size></color>", _centerBoldStyle);
                 }
                 else
                 {
@@ -1908,7 +1943,6 @@ namespace IronCaravan.Runtime
                 }
             }
 
-            // 3. 5 ŞEHİR: YUVARLAK DÜĞME + ÖZEL ŞEHİR SEMBOLÜ + İSİM KARTI + GÖREV DURUMU!
             for (int c = 0; c < _steppeMap.Count; c++)
             {
                 bool isHere = c == _mapStartCity;
@@ -1928,9 +1962,9 @@ namespace IronCaravan.Runtime
                 DrawPanel(tagRect, _panelBgTex, isHere ? _borderGoldTex : (isGoal ? _btnGreenHoverTex : _borderSubtleTex), 1.5f);
 
                 string titleColor = isHere ? "#ffdd55" : (isGoal ? "#77ff99" : "#ffffff");
-                string questTag = revived ? "<color=#66ff88>✓ Tamam</color>" : $"<color=#aaccff>{citySpecs[c]}</color>";
+                string questTag = revived ? "<color=#66ff88>✓ Done</color>" : $"<color=#aaccff>{citySpecs[c]}</color>";
                 GUI.Label(new Rect(tagRect.x, tagRect.y + 1f, tagRect.width, 20f),
-                    $"<color={titleColor}><b>{_steppeMap.StationNames[c].ToUpper()}</b></color>", _centerBoldStyle);
+                    $"<color={titleColor}><b>{SteppeTrackNetwork.CityNames[c].ToUpper()}</b></color>", _centerBoldStyle);
                 GUI.Label(new Rect(tagRect.x, tagRect.y + 19f, tagRect.width, 19f),
                     $"<size=12>{questTag}</size>", _centerBoldStyle);
 
@@ -1941,35 +1975,32 @@ namespace IronCaravan.Runtime
                     {
                         _mapGoalCity = c;
                         RecalculateRoutes(applyToTrain: true);
-                        _mapSwitchFeedback = $"MAKAS ÇEVRİLDİ! Tren yönü → {_steppeMap.StationNames[c].ToUpper()} hattına açıldı (diğer kollar kapatıldı)!";
+                        _mapSwitchFeedback = $"TRACK SWITCHED (Dijkstra)! Route locked to {SteppeTrackNetwork.CityNames[c].ToUpper()} (other branches closed)!";
                     }
                     else
                     {
-                        _mapSwitchFeedback = $"Zaten {_steppeMap.StationNames[c]} şehrindesiniz! Gitmek için başka bir şehre tıklayın.";
+                        _mapSwitchFeedback = $"Already at {SteppeTrackNetwork.CityNames[c]}! Click another city to plan a route.";
                     }
                 }
             }
 
-            // 4. CANLI TREN KONUM SEMBOLÜ
             Vector2 trainMapPos = ComputeTrainPositionOnMap(nodePos);
             Rect trainBadge = new Rect(trainMapPos.x - 24f, trainMapPos.y - 54f, 48f, 34f);
             DrawPanel(new Rect(trainBadge.x - 26f, trainBadge.y - 20f, 100f, 20f), _btnAmberTex, _borderGoldTex, 1f);
-            GUI.Label(new Rect(trainBadge.x - 26f, trainBadge.y - 20f, 100f, 20f), "<size=12><b>TREN BURADA</b></size>", _centerBoldStyle);
+            GUI.Label(new Rect(trainBadge.x - 26f, trainBadge.y - 20f, 100f, 20f), "<size=12><b>TRAIN HERE</b></size>", _centerBoldStyle);
             GUI.DrawTexture(trainBadge, _iconTrain);
 
-            // Harita içi "ROTAYI ONAYLA" butonu
             if (DrawButton(new Rect(mapRect.x + mapRect.width - 216f, mapRect.y + mapRect.height - 46f, 204f, 36f),
-                "✓  Rotayı Onayla [M]", _btnGreenTex, _btnGreenHoverTex, 15))
+                "✓  Confirm Route [M]", _btnGreenTex, _btnGreenHoverTex, 15))
             {
                 _screenStack.CloseAll();
                 _isScreenStackOpen = false;
             }
 
-            // 5. ALT KONTROL SATIRI: TAM GENİŞLİKLİ TEMİZ AKILLI ROTA & TEHLİKE ÖZETİ!
             float barY = y + 528f;
             DrawPanel(new Rect(x + 24f, barY, w - 48f, 38f), _cardBgTex, _btnGreenHoverTex, 1.5f);
             GUI.Label(new Rect(x + 38f, barY + 7f, w - 76f, 24f),
-                $"<color=#88ff99><b>Akıllı Rota:</b></color> {FormatRoutePath(_dijkstraRoute)} <color=#ffdd66>({_dijkstraRoute.TotalCost:F0}m)</color>   |   <color=#aaddff>Fırtına hatlarında 27 m/s altı tren durur → [X] kopar & Sığınağa gir!</color>",
+                $"<color=#88ff99><b>Dijkstra Route:</b></color> {FormatRoutePath(_dijkstraRoute)} <color=#ffdd66>({_dijkstraRoute.TotalCost:F0}m)</color>   |   <color=#aaddff>BFS Hops: {(_bfsRoute != null && _bfsRoute.Found ? _bfsRoute.Path.Length - 1 : 0)} · Storm lines need 27 m/s ([X] split)!</color>",
                 _smallTextStyle);
         }
 
@@ -2049,10 +2080,10 @@ namespace IronCaravan.Runtime
 
         private string FormatRoutePath(RouteResult route)
         {
-            if (route == null || !route.Found || route.Path.Length == 0) return "Rota yok";
-            string s = _steppeMap.StationNames[route.Path[0]];
+            if (route == null || !route.Found || route.Path.Length == 0) return "No route";
+            string s = SteppeTrackNetwork.CityNames[route.Path[0]];
             for (int i = 1; i < route.Path.Length; i++)
-                s += " → " + _steppeMap.StationNames[route.Path[i]];
+                s += " -> " + SteppeTrackNetwork.CityNames[route.Path[i]];
             return s;
         }
 

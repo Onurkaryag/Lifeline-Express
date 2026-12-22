@@ -5,32 +5,16 @@ using IronCaravan.Simulation;
 
 namespace IronCaravan.Runtime
 {
-    /* =========================================================================
-       6. AŞAMA (SPRINT 6) - HAREKETLİ HAYDUT ARAÇLARI VE FARELİ ZIRHLI TOP
-       -------------------------------------------------------------------------
-       SLAYT REFERANSLARI:
-         - Slayt 12: Physics.RaycastAll YASAK -> RaycastNonAlloc + hazır dizi (Bandit aiming!)
-         - Slayt 12 & 15: ObjectPool (kendi ArrayStack'imizle Zero-GC haydut aracı havuzu)
-         - Slayt 18: EventScheduler (MinHeap ile zamanlanmış haydut dalgası)
-         - Slayt 21: Sprint 6 Delivers: bandits, Time Compass, demo
-       OYNANIŞ:
-         - [Q] tuşuyla (veya zamanlı olayla) ray kenarında trenle yarışan 4 kırmızı
-           Haydut Saldırı Aracı belirir ve trene ateş açar!
-         - Zırhlı Vagonun ([3]) varsa: Fareyle doğrudan haydut araçlarının üstüne
-           TIKLA -> Zırhlı Vagonun topu döner, parlak top ışını atar ve aracı patlatır (+25 Altın)!
-         - Süre bitmeden (10 sn) hepsini vuramazsan veya Zırhlı Vagonun yoksa:
-           Haydutlar kancayı keser (SplitAfter)!
-       ========================================================================= */
+    // Manages pooled bandit ambush waves, MinHeap scheduling, and zero-GC turret aiming.
     public sealed class BanditWaveController : MonoBehaviour
     {
-        // [HOCA DEĞİŞTİR DERSE]: Haydut sayısı, ödülü ve kanca kesme süresi (tam sayı)
         [SerializeField] private int banditsPerWave = 4;
         [SerializeField] private int bountyPerBandit = 25;
         [SerializeField] private float cutCouplingTime = 10f;
         [SerializeField] private LocomotiveController locomotive;
         [SerializeField] private GameObject banditPrefab;
 
-        // Slayt 12 KURALI: RaycastNonAlloc için önceden ayrılmış sabit dizi (Zero-GC!)
+        // Pre-allocated hit buffer for Physics.RaycastNonAlloc (zero-GC)
         private readonly RaycastHit[] _aimHits = new RaycastHit[8];
 
         private ObjectPool<GameObject> _banditPool;
@@ -84,7 +68,7 @@ namespace IronCaravan.Runtime
                 initialCapacity: 8
             );
 
-            // Slayt 18: Haydut dalgaları her güzergahın ortasında MinHeap EventScheduler ile tetiklenir!
+            // Schedules bandit waves along each route via MinHeap EventScheduler
             _scheduler = new EventScheduler();
             _lastAmbushedRouteId = -1;
             _wavesSpawnedCount = 0;
@@ -205,7 +189,7 @@ namespace IronCaravan.Runtime
                 _stormClearCooldown -= Time.deltaTime;
             }
 
-            // 1. Slayt 18: Her güzergahın ortasında MinHeap EventScheduler ile pusu kur!
+            // Schedule mid-route bandit ambush via EventScheduler
             // Fırtınalı hatlarda (Tuzovası <-> İpekhan vb.) ÖNCE fırtına + sığınak + vagon bağlama biter,
             // haydutlar ANCAK ikinci yarıda (%58..%82) güvenli mesafede gelir!
             if (!_waveActive && _lastAmbushedRouteId != locomotive.RouteChangeCounter && _stormClearCooldown <= 0f)
@@ -228,7 +212,7 @@ namespace IronCaravan.Runtime
                 if (onOpenTrack && inAmbushZone && !locomotive.IsSaltStormActive && !locomotive.IsCaravanSplit && !locomotive.IsBlockedByCanyon)
                 {
                     _lastAmbushedRouteId = locomotive.RouteChangeCounter;
-                    _scheduler.ScheduleEvent(WorldEventKind.BanditWave, "Bozkır Haydutları Pusu Kurdu!", now);
+                    _scheduler.ScheduleEvent(WorldEventKind.BanditWave, "Steppe Bandits Ambush!", now);
                 }
             }
 
@@ -263,7 +247,7 @@ namespace IronCaravan.Runtime
                     _rewindEscapeTimer = 0f;
                     ClearAllBanditsToPool();
                     TrackEditorController.PushBigBanner(
-                        "✓ ZAMAN PUSULASI! Zamanı geri sarıp pusudan ve hasardan kurtuldun! ([3] Zırhlı Vagon alabilirsin)",
+                        "✓ TIME COMPASS (RingBuffer): Rewound 10s snapshot history to escape the ambush and restore HP!",
                         isSuccess: true, duration: 4.8f);
                 }
                 return;
@@ -274,14 +258,14 @@ namespace IronCaravan.Runtime
             if (SteppeTrackNetwork.GetNearestCity(locomotive.transform.position, 17f) >= 0)
             {
                 ClearAllBanditsToPool();
-                TrackEditorController.PushBigBanner("✓ ŞEHRE SIĞINDIN! Şehir muhafızları haydutları püskürttü!", isSuccess: true, duration: 4.0f);
+                TrackEditorController.PushBigBanner("✓ CITY SAFE ZONE! Town guards drove the bandits away!", isSuccess: true, duration: 4.0f);
                 return;
             }
 
             // 3. Haydut araçlarını trenle paralel yarışacak şekilde hareket ettir!
             UpdateChasingBanditVehicles(now);
 
-            // 4. Fareyle Haydut Aracına Tıklayıp Zırhlı Topla Ateş Etme (Slayt 12: RaycastNonAlloc!)
+            // Aim armored turret with zero-GC Physics.RaycastNonAlloc
             var mouse = Mouse.current;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && locomotive.HasArmoredWagon)
             {
@@ -334,10 +318,10 @@ namespace IronCaravan.Runtime
             // İlk Haydut Saldırısında oyunu durdurup tam ortada 2 net seçeneği açıkça anlat!
             TrackEditorController.ShowFirstTimeHazardPopup(
                 "bandit",
-                "HAYDUT AT ARABALARI PUSU KURDU!",
-                "<color=#ffdd66><b>Bozkır haydutları iki yandan kervanına ateş açtı! Durumuna göre seç:</b></color>\n\n" +
-                "• <b>1) Zırhlı Vagonun Varsa (EN HIZLI):</b> <b>[3] Zırhlı Vagon</b> (+50 Max HP & Top) ile kırmızı at arabalarına <b>FAREYLE TIKLAYIP</b> zaman kaybetmeden yol üstünde patlat (+25 Altın)!\n\n" +
-                "• <b>2) Alternatif Kaçış ([Shift] Basılı Tut):</b> Zırhlı vagonun yoksa veya yetişemiyorsan <b>[Shift] basılı tutup zamanı geri sararak</b> pusudan ve hasardan kurtulabilirsin."
+                "BANDIT AMBUSH! (MinHeap Event + ObjectPool)",
+                "<color=#ffdd66><b>Raider horse-carts are attacking from both flanks! You have two options:</b></color>\n\n" +
+                "• <b>1) DEFEND ([3] Armored Wagon · 120 Gold):</b> Adds <b>+50 Max HP</b> & a turret. <b>CLICK raiders with the mouse</b> (Physics.RaycastNonAlloc) to blast them for +25 Gold!\n\n" +
+                "• <b>2) TIME COMPASS (Hold [Shift]):</b> If you have no Armored Wagon or HP gets low, <b>hold [Shift] to rewind</b> via our 500-frame RingBuffer and escape!"
             );
         }
 
@@ -388,7 +372,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           SLAYT 12 KURALI: Physics.RaycastNonAlloc + hazır _aimHits dizisi!
+           Zero-GC aiming via Physics.RaycastNonAlloc using pre-allocated _aimHits.
            Oyuncunun fareyle tıkladığı haydut aracını bulur, Zırhlı Vagon topunu
            ona çevirip ateş eder ve aracı patlatır (+25 Altın)!
            --------------------------------------------------------------------- */
@@ -446,7 +430,7 @@ namespace IronCaravan.Runtime
             _banditZOffsets[targetIndex] = _banditZOffsets[_activeCount - 1];
             _activeBandits[--_activeCount] = null;
 
-            TrackEditorController.SharedMarket?.AddGold(bountyPerBandit, "Zırhlı Top: Haydut Aracı Vuruldu");
+            TrackEditorController.SharedMarket?.AddGold(bountyPerBandit, "Armored Turret: Raider Destroyed");
 
             if (_activeCount == 0)
             {
@@ -508,8 +492,8 @@ namespace IronCaravan.Runtime
             GUI.DrawTexture(new Rect(x + 2f, 66f, w - 4f, 82f), _alertBg);
 
             string msg = locomotive.HasArmoredWagon
-                ? $"HAYDUT SALDIRISI! Zırhlı topun hazır — kırmızı araçlara FAREYLE TIKLA (+25 Altın)! (Kalan: {_activeCount} · {_remainingTime:F1} sn)"
-                : $"HAYDUT SALDIRISI! Zırhlı Vagonun YOK ([3] ile alabilirsin · {_remainingTime:F1} sn)";
+                ? $"BANDIT AMBUSH! Turret ready — CLICK raiders with mouse (RaycastNonAlloc · +25 Gold)! (Left: {_activeCount} · {_remainingTime:F1}s)"
+                : $"BANDIT AMBUSH! No Armored Wagon (press [3] to buy · {_remainingTime:F1}s)";
             GUI.Label(new Rect(x + 10f, 68f, w - 20f, 44f), msg, _alertTextStyle);
 
             // HAYDUT SALDIRISI BOYUNCA GÖRÜNEN TREN CAN BARI (Her Zırhlı Vagon +50 Max HP ekler!)
@@ -519,7 +503,7 @@ namespace IronCaravan.Runtime
             GUI.DrawTexture(new Rect(hpOuter.x + 1.5f, hpOuter.y + 1.5f, hpOuter.width - 3f, hpOuter.height - 3f), _hpBgTex);
             GUI.DrawTexture(new Rect(hpOuter.x + 2f, hpOuter.y + 2f, (hpOuter.width - 4f) * hpRatio, hpOuter.height - 4f),
                 hpRatio > 0.35f ? _hpGreenTex : _hpRedTex);
-            GUI.Label(hpOuter, $"<size=13><b>TREN CANI: {locomotive.CurrentHealth} / {locomotive.MaxHealth} HP  (Zırhlı Vagon: {locomotive.ArmoredWagonCount})</b></size>", _alertTextStyle);
+            GUI.Label(hpOuter, $"<size=13><b>TRAIN HP: {locomotive.CurrentHealth} / {locomotive.MaxHealth} HP  (Armored Wagons: {locomotive.ArmoredWagonCount})</b></size>", _alertTextStyle);
 
             // ZAMAN PUSULASI ([Shift]) DURUMA GÖRE NET ANLATILIR (Zorunlu değil — Zırhlı yoksa veya yetişemezsen alternatif!)
             bool isCritical = hpRatio <= 0.50f;
@@ -531,11 +515,11 @@ namespace IronCaravan.Runtime
 
             string rewindMsg;
             if (isCritical)
-                rewindMsg = "<color=#ffee55><size=15><b>CANIN %50 ALTI! Yetişemiyorsan [Shift] BASILI TUT → Zamanı geri sarıp treni kurtar!</b></size></color>";
+                rewindMsg = "<color=#ffee55><size=15><b>HP BELOW 50%! HOLD [Shift] -> Rewind Time Compass (RingBuffer) to save train!</b></size></color>";
             else if (locomotive.HasArmoredWagon)
-                rewindMsg = "<color=#aaffff><size=13><b>Alternatif (İsteğe Bağlı):</b> Vurmak daha hızlıdır; zorlanırsan <b>[Shift] basılı tutup</b> zamanı geri sarabilirsin.</size></color>";
+                rewindMsg = "<color=#aaffff><size=13><b>Optional Escape:</b> Shooting is faster; hold <b>[Shift]</b> anytime to rewind via Time Compass (RingBuffer).</size></color>";
             else
-                rewindMsg = "<color=#99ffff><size=14><b>ZIRHLI VAGONUN YOK! [Shift] BASILI TUT → Zamanı geri sarıp hasar almadan kurtul!</b></size></color>";
+                rewindMsg = "<color=#99ffff><size=14><b>NO ARMORED WAGON! HOLD [Shift] -> Rewind Time Compass (RingBuffer) to escape!</b></size></color>";
 
             GUI.Label(new Rect(hintRect.x + 10f, hintRect.y + 4f, hintRect.width - 20f, hintRect.height - 8f), rewindMsg, _alertTextStyle);
         }

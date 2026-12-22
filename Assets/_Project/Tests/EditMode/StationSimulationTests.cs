@@ -5,7 +5,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class StationSimulationTests
     {
-        // 1. Slayt 14: İlk gelen yolcu ilk biner (FIFO)
+        // 1. FIFO passenger boarding order
         [Test]
         public void PlatformQueue_BoardsPassengers_InFIFO_Order()
         {
@@ -26,7 +26,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsFalse(platform.TryBoardNext(currentTime: 5f, out _));
         }
 
-        // 2. Slayt 14: İptal bayrağı (IsCancelled) alan yolcu Dequeue sırasında atlanmalı
+        // 2. Cancelled passengers are skipped during dequeue
         [Test]
         public void PlatformQueue_Skips_CancelledPassenger()
         {
@@ -46,7 +46,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Yolcu 3", second.Name);
         }
 
-        // 3. Slayt 14: Sabır süresi dolan yolcu binişte otomatik atlanmalı
+        // 3. Expired passengers are skipped automatically
         [Test]
         public void PlatformQueue_Skips_ExpiredPatiencePassenger()
         {
@@ -59,7 +59,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Uzun Sabırlı", boarded.Name);
         }
 
-        // 4. Slayt 12 & 14: Telgraf mesajları sırayla (FIFO) gelmeli ve C# event tetiklenmeli
+        // 4. TelegraphFeed delivers FIFO messages via direct C# event
         [Test]
         public void TelegraphFeed_DeliversInOrder_And_FiresEvent()
         {

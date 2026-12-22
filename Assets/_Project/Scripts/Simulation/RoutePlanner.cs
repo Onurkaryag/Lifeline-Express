@@ -3,22 +3,11 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    /* =========================================================================
-       6. AŞAMA (SPRINT 6) - ROTA PLANLAYICI (BFS + DIJKSTRA — ROUTE PLANNER)
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 6 (RoutePlanner) ve Slayt 18 (Priority Queue & Dijkstra).
-       HEDEF: 200 istasyonlu, 600 hatlı haritada < 1 ms içinde en hızlı rotayı bulmak!
-       KULLANILAN VERİ YAPILARI:
-         - BFS      : Kendi RingQueue<int> kuyruğumuz (en az aktarmalı rota)
-         - Dijkstra : Kendi MinHeap<int, float> yığınımız + TryUpdatePriority
-                      (Tuz fırtınalı hatların etrafından dolaşan en hızlı rota!)
-       ========================================================================= */
-
     public struct RailEdge
     {
         public int To;
         public float Length;
-        public bool HasStorm; // Tuz fırtınası varsa bu hat 3x yavaşlar!
+        public bool HasStorm;
 
         public RailEdge(int to, float length, bool hasStorm = false)
         {
@@ -33,7 +22,6 @@ namespace IronCaravan.Simulation
         public string[] StationNames { get; }
         public int Count => StationNames.Length;
 
-        // Her istasyonun komşu hatları (basit sabit diziler - Zero-LINQ, çok hızlı)
         private readonly RailEdge[][] _edges;
         private readonly int[] _edgeCounts;
 
@@ -81,9 +69,7 @@ namespace IronCaravan.Simulation
             for (int i = 0; i < _edgeCounts[from]; i++)
             {
                 if (_edges[from][i].To == to)
-                {
                     _edges[from][i].HasStorm = hasStorm;
-                }
             }
         }
 
@@ -98,14 +84,12 @@ namespace IronCaravan.Simulation
         public int[] Path;
     }
 
+    // Graph pathfinding using BFS (RingQueue) and weighted Dijkstra (MinHeap with decrease-key).
     public static class RoutePlanner
     {
-        // [HOCA DEĞİŞTİR DERSE]: Tuz fırtınası hattı kaç kat yavaşlatır (varsayılan 3 kat)
         public const float DefaultStormFactor = 3f;
 
-        /* ---------------------------------------------------------------------
-           1. BFS (En Az Aktarmalı Yol) - Kendi RingQueue<int> kuyruğumuzla!
-           --------------------------------------------------------------------- */
+        // O(V + E) unweighted shortest path (fewest hops) via RingQueue
         public static RouteResult FindFewestHopsBFS(RailGraph graph, int start, int goal)
         {
             int n = graph.Count;
@@ -141,10 +125,7 @@ namespace IronCaravan.Simulation
             return new RouteResult { Found = true, TotalCost = path.Length - 1, Path = path };
         }
 
-        /* ---------------------------------------------------------------------
-           2. DIJKSTRA (Slayt 18'in Birebir Algoritması!)
-           Fırtınalı hatların etrafından dolaşan EN HIZLI rotayı MinHeap ile bulur.
-           --------------------------------------------------------------------- */
+        // O((V + E) log V) weighted shortest path using MinHeap + TryUpdatePriority
         public static RouteResult FindFastestRouteDijkstra(RailGraph graph, int start, int goal, float stormFactor = DefaultStormFactor)
         {
             int n = graph.Count;
@@ -192,7 +173,7 @@ namespace IronCaravan.Simulation
             };
         }
 
-        // Oyun içi 5 şehirli Bozkır Demiryolu Haritası (Harita ekranında kullanılır!)
+        // Builds the 5-city steppe railway graph used in gameplay and routing tests
         public static RailGraph CreateSteppeDemoMap()
         {
             var g = new RailGraph(5);
@@ -202,13 +183,12 @@ namespace IronCaravan.Simulation
             g.SetStationName(3, "İpekhan");
             g.SetStationName(4, "Kömürtepe");
 
-            // Doğrudan hat (Tuz Fırtınası gelince 3x yavaşlar -> Dijkstra alternatif rotayı seçer!)
-            g.AddBidirectionalLine(0, 1, 90f, hasStorm: false);  // Değirmenköy <-> Demirkaya (90m)
-            g.AddBidirectionalLine(0, 2, 50f, hasStorm: false);  // Değirmenköy <-> Tuzovası (50m)
-            g.AddBidirectionalLine(2, 1, 60f, hasStorm: false);  // Tuzovası <-> Demirkaya (60m)
-            g.AddBidirectionalLine(2, 3, 70f, hasStorm: false);  // Tuzovası <-> İpekhan (70m)
-            g.AddBidirectionalLine(1, 4, 80f, hasStorm: false);  // Demirkaya <-> Kömürtepe (80m)
-            g.AddBidirectionalLine(3, 4, 40f, hasStorm: false);  // İpekhan <-> Kömürtepe (40m)
+            g.AddBidirectionalLine(0, 1, 90f, hasStorm: false);
+            g.AddBidirectionalLine(0, 2, 50f, hasStorm: false);
+            g.AddBidirectionalLine(2, 1, 60f, hasStorm: false);
+            g.AddBidirectionalLine(2, 3, 70f, hasStorm: false);
+            g.AddBidirectionalLine(1, 4, 80f, hasStorm: false);
+            g.AddBidirectionalLine(3, 4, 40f, hasStorm: false);
 
             return g;
         }

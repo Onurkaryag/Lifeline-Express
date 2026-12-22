@@ -2,10 +2,7 @@ using UnityEngine;
 
 namespace IronCaravan.Runtime
 {
-    /// <summary>
-    /// Slayt 7: Thin MonoBehaviour.
-    /// Vagonun 3D modelini dallanan/kavisli ray hattındaki konuma ve açıya yerleştirir.
-    /// </summary>
+    // Thin MonoBehaviour placing a wagon visual along the active branching rail route.
     public sealed class WagonView : MonoBehaviour
     {
         public void SetDistance(float distance)

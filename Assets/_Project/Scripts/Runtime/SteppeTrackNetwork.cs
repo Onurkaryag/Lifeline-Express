@@ -18,20 +18,20 @@ namespace IronCaravan.Runtime
     {
         public static readonly string[] CityNames =
         {
-            "Değirmenköy",
-            "Demirkaya",
-            "Tuzovası",
-            "İpekhan",
-            "Kömürtepe"
+            "Millhaven",
+            "Ironrock",
+            "Saltplain",
+            "Silkkeep",
+            "Coalpeak"
         };
 
         public static readonly string[] CitySubtitles =
         {
-            "Gıda & Değirmen",
-            "Demir & Maden",
-            "Tuz & Gıda",
-            "İpek & Kervansaray",
-            "Kömür & Sanayi"
+            "Food & Windmill",
+            "Iron & Foundry",
+            "Salt & Camp",
+            "Silk Caravanserai",
+            "Coal & Industry"
         };
 
         // 5 Şehrin 950m x 880m Geniş Bozkır Haritasındaki 3D Konumları (Şehirler arası 11-15 sn sürüş!)

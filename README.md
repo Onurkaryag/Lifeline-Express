@@ -1,45 +1,59 @@
-# Iron Caravan 🚂
+# Iron Caravan
 
-1887 bozkırında geçen, 3D izometrik bir tren sürme, ticaret ve hayatta kalma oyunu.
-**Unity 6 (URP) · C#**
+A 3D isometric railway trading, management, and survival game set across the 1887 steppe — built in **Unity 6 (URP, C#)** where every core gameplay mechanic is powered by a custom-built data structure with zero built-in collections (`Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ) in gameplay logic.
 
-📄 **Oyun Tasarım Dokümanı:** [GDD.md](GDD.md)
-(High Concept · Core Loops · MVP · Win/Lose · Visual & Auditory Style · Out of Box)
+- **Author:** Onur Karyağ (`23120954`)
+- **Course:** DGDE307 — Game Development I
+- **Design Document:** [GDD.md](GDD.md)
 
 ---
 
-## Nasıl Çalıştırılır?
-1. Projeyi Unity Hub ile **Unity 6** sürümünde açın.
-2. `Assets/Scenes/SampleScene` sahnesini açın.
-3. **Play (▶)** butonuna basın ve üst ortadaki canlı rehber çubuğunu takip edin.
+## How to Run
+1. Open the project in **Unity 6** (`6000.6.5f1` or newer).
+2. Open `Assets/Scenes/SampleScene.unity`.
+3. Press **Play** and follow the live step-by-step HUD guide starting at **Millhaven**.
+4. *(Optional)* To rebuild the 5-city branching world and 3D Kenney models from scratch: `Tools → Iron Caravan → Setup Sprint 6 Scene`.
+5. To run all **42 EditMode unit tests**: `Window → General → Test Runner → EditMode → Run All`.
 
-## Kontroller (Tek El — Fare Gerektirmez)
-| Tuş | Ne yapar? |
+---
+
+## Controls
+| Key / Input | Action |
 | :--- | :--- |
-| **W / S** | İleri / geri sür (kopan vagonlara geri yanaşarak bağlan) |
-| **1 / 2 / 3** | Kargo (-1 Hız) / Yolcu (+4 Koltuk, -1 Hız) / Ortaya Zırhlı (-2 Hız) ekle |
-| **4 / 5** | Sondaki vagonu (Kargo/Yolcu) / Aradaki Zırhlıyı sil |
-| **Q** | Haydut saldırısı: treni ikiye böl |
-| **E / F** | Perona yolcu çağır / İstasyondayken sıradaki yolcuyu trene al |
-| **A / D** | Otomatik gelen telgraf geçmişinde önceki / sonraki gez |
-| **Tab** | Ana Menü ve Kanyon Ray Editörünü aç / kapat |
-| **Esc / Backspace** | Menüde bir önceki ekrana dön (`UIScreenStack.Back`) |
-| **Space / Ctrl+Z / Ctrl+Y** | Kanyon Editöründe ray koy-sil / Geri Al / İleri Al |
+| **W / S** | Drive forward / reverse (reverse into detached wagons to recouple) |
+| **1 / 2 / 3** | Buy & attach Cargo Wagon (`80 Gold · 10t`) / Passenger Wagon (`50 Gold · 4 seats`) / Armored Wagon (`120 Gold · +50 HP & Turret`) |
+| **4 / 5** | Sell rear Cargo/Passenger wagon / remove mid-train Armored wagon |
+| **X** | Detach rear wagons manually (`SplitAfter`) to shed weight during Salt Storms |
+| **C** | Auto-Arrange train wagons in-place (`MergeSortLinkedList`) |
+| **E / F** | Summon passengers to platform / Board & disembark passengers (`+30 Gold` each) |
+| **Left Click** | Aim and fire Armored Wagon turret at Bandit horse-carts (`Physics.RaycastNonAlloc`) |
+| **Hold Shift** | Time Compass — rewind up to 10 seconds (`500`-frame `RingBuffer`) |
+| **M** | Open / close 5-City Visual Route Map (`Dijkstra + MinHeap` & `BFS`) |
+| **P** | Open / close 5-City Market, Orders, Undo Sale `[U]`, and Auto-Load `[G]` |
+| **K** | Open / close Dual Canyon Bridge Editor (`ArrayStack` Undo/Redo + `BFS`) |
+| **H / Esc** | Open Controls Help / Navigate back (`UIScreenStack.Back`) |
+| **Q / T** | Trigger Bandit Ambush / Salt Storm on demand for demo & testing |
 
-## Kodlar Nerede?
-| Klasör | İçerik |
-| :--- | :--- |
-| `Assets/_Project/Scripts/Collections/` | Elle yazılan saf C# veri yapıları: `ArrayStack`, `RingQueue`, `DoublyLinkedList`, `ObjectPool` |
-| `Assets/_Project/Scripts/Simulation/` | Saf C# oyun mantığı: `TrainChain`, `WagonState`, `PlatformQueue`, `TelegraphFeed`, `IEditorCommand`, `TrackEditHistory`, `TrackGrid`, `UIScreenStack` |
-| `Assets/_Project/Scripts/Runtime/` | Unity köprüsü: `LocomotiveController`, `WagonView`, `WagonDefinition`, `StationController`, `StationDefinition`, `TrackEditorController` |
-| `Assets/_Project/Tests/EditMode/` | 23 adet EditMode birim testi (Window → General → Test Runner → EditMode → Run All) |
+---
 
-## İlerleme
-| Sprint | Konu | Durum |
-| :--- | :--- | :---: |
-| 1 | İskelet: `ArrayStack`, `RingQueue`, lokomotif rayda | ✅ |
-| 2 | Vagon zinciri: `DoublyLinkedList`, ekleme / araya sokma / kopma / bağlanma | ✅ |
-| 3 | İstasyon: `PlatformQueue`, `ObjectPool`, `TelegraphFeed`, Yolcu Vagonu | ✅ |
-| 4 | Ray editörü: `TrackEditHistory`, `IEditorCommand`, `UIScreenStack`, 3D Kanyon Köprüsü & 23 test | ✅ |
-| 5 | Pazar ve sıralama algoritmaları | ⏳ |
-| 6 | Zaman Pusulası, VIP yolcular, rota bulma, haydutlar | ⏳ |
+## Architecture & Custom Data Structures
+
+| Assembly / Folder | Purpose | Key Files |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Collections/` | Pure C# custom data structures & sorting (`noEngineReferences: true`) | `ArrayStack`, `RingQueue`, `DoublyLinkedList`, `ObjectPool`, `RingBuffer`, `MinHeap`, `CustomSorts` |
+| `Assets/_Project/Scripts/Simulation/` | Pure C# gameplay rules (`noEngineReferences: true`) | `TrainChain`, `PlatformQueue`, `TelegraphFeed`, `TrackGrid`, `TrackEditHistory`, `UIScreenStack`, `MarketBoard`, `RoutePlanner`, `EventScheduler` |
+| `Assets/_Project/Scripts/Runtime/` | Thin Unity `MonoBehaviour` bridges & `ScriptableObject` assets | `LocomotiveController`, `StationController`, `BanditWaveController`, `TrackEditorController`, `SteppeTrackNetwork`, `WagonView`, `WagonDefinition`, `StationDefinition` |
+| `Assets/_Project/Scripts/Editor/` | One-click 5-city world & Kenney 3D model scene builder | `SceneSetupHelper` |
+| `Assets/_Project/Tests/EditMode/` | **42 EditMode unit tests** including static `BannedApiTests` | `ArrayStackTests`, `RingQueueTests`, `DoublyLinkedListTests`, `ObjectPoolTests`, `StationSimulationTests`, `TrackEditorTests`, `SortingAndMarketTests`, `Sprint6Tests`, `BannedApiTests` |
+
+---
+
+## Sprint Progress
+| Sprint | Milestone | Status |
+| :---: | :--- | :---: |
+| 1 | Core skeleton: `ArrayStack`, `RingQueue`, locomotive movement | Done |
+| 2 | Train chain: `DoublyLinkedList` (`AddLast`, `InsertAfter`, `Remove`, `SplitAfter`, `Concat`) | Done |
+| 3 | Stations & pooling: `PlatformQueue` (lazy cancel), `ObjectPool`, `TelegraphFeed` (C# `event`) | Done |
+| 4 | Canyon bridge editor: `IEditorCommand`, dual-stack Undo/Redo, `UIScreenStack`, `BFS` validation | Done |
+| 5 | 5-city trade economy: `MarketBoard`, 4 custom sorts (`Insertion`, `Merge`, `HybridQuick`, `MergeSortLinkedList`) | Done |
+| 6 | Branching 5-city world, Kenney 3D models, `RingBuffer` 10s Time Compass, `MinHeap` Dijkstra + EventScheduler, pooled Bandit combat, 42 unit tests | Done |

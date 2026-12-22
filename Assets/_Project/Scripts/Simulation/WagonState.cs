@@ -1,9 +1,6 @@
 namespace IronCaravan.Simulation
 {
-    /// <summary>
-    /// Slayt 11: Vagonun çalışma anındaki hafif saf C# durumu.
-    /// Zero-GC hedefi için struct (değer tipi) olarak tanımlanmıştır.
-    /// </summary>
+    // Lightweight value type representing a wagon's runtime state (zero-GC).
     public struct WagonState
     {
         public string Name;

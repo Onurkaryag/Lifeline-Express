@@ -8,7 +8,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class Sprint6Tests
     {
-        // 1. Slayt 16: RingBuffer (500 kayıt) taşma sonrası en eskiyi düşürür, TryPopBack en yeniyi geri verir!
+        // 1. Fixed-capacity RingBuffer overwrites oldest and pops newest
         [Test]
         public void RingBuffer_OverwritesOldest_AndRewindsNewestFirst()
         {
@@ -28,7 +28,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(598, prev);
         }
 
-        // 2. Slayt 18: MinHeap öncelik sırası + eşit öncelikte geliş sırası (secondary key) + TryUpdatePriority
+        // 2. MinHeap ordering, FIFO tie-breaking, and decrease-key
         [Test]
         public void MinHeap_RespectsPriority_TieBreakArrivalOrder_AndDecreaseKey()
         {
@@ -47,7 +47,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Yolcu B",    heap.Pop()); // Öncelik 10 (ikinci gelen)
         }
 
-        // 3. Slayt 18: EventScheduler VIP Vali sırası + zamanlanmış dünya olayları
+        // 3. EventScheduler VIP priority boarding and timed world events
         [Test]
         public void EventScheduler_TriggersDueEvents_AndBoardsVipFirst()
         {
@@ -69,7 +69,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Vali", first);
         }
 
-        // 4. Slayt 18: Dijkstra fırtınalı hattın etrafından dolaşan en hızlı rotayı bulmalı!
+        // 4. Dijkstra routes around 3x storm penalty edges
         [Test]
         public void RoutePlanner_Dijkstra_AvoidsStormyLine()
         {
@@ -90,7 +90,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(stormRoute.Path, Is.EqualTo(new[] { 0, 2, 1 }));
         }
 
-        // 5. Slayt 6 & 14: BFS en az aktarmalı rotayı kendi RingQueue'muzla bulmalı
+        // 5. BFS finds fewest-hop route using RingQueue
         [Test]
         public void RoutePlanner_BFS_FindsFewestHops()
         {
@@ -102,7 +102,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(bfs.Path, Is.EqualTo(new[] { 0, 1, 4 }));
         }
 
-        // 6. SLAYT 18 PERFORMANS HEDEFİ: 200 istasyon, 600 hat haritada Dijkstra çok hızlı çalışmalı!
+        // 6. Dijkstra performance check on 200-station, 600-edge graph
         [Test]
         public void RoutePlanner_Dijkstra_200Stations_600Lines_RunsFast()
         {

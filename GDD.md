@@ -1,107 +1,65 @@
-# Iron Caravan — Oyun Tasarım Dokümanı (GDD)
+# Iron Caravan — Game Design Document (GDD)
 
-**Motor:** Unity 6 (URP) · **Dil:** C# · **Tür:** 3D izometrik tren sürme, ticaret ve hayatta kalma
+- **Author:** Onur Karyağ (`23120954`)
+- **Course:** DGDE307 — Game Development I
+- **Engine:** Unity 6 (`6000.6.5f1`, URP) · **Language:** C# · **Genre:** 3D Isometric Railway Trading & Survival
 
 ---
 
 ## 1. High Concept
+**Iron Caravan** is a 3D isometric railway trading and survival game set in 1887 across a fragmented five-city steppe (**Millhaven**, **Ironrock**, **Saltplain**, **Silkkeep**, and **Coalpeak**). Players assemble a modular steam train, haul passengers and regional cargo, build bridges across canyon gaps, outrun salt storms, and defend their caravan against steppe raiders.
 
-**Iron Caravan**, 1887 yılında büyük bir deprem sonrası birbirinden kopmuş bozkır şehirlerini bir buharlı trenle birbirine bağladığın 3D izometrik bir tren oyunudur. Oyuncu vagon zincirini yönetir, istasyonlarda yolcu ve yük alır, yolda haydutlara karşı kervanını korur, kanyonlara ray döşer ve pazarda ticaret yaparak büyür.
-
-> Oyunun her mekaniği, bizim sıfırdan yazdığımız bir veri yapısıyla çalışır (vagon zinciri = Doubly Linked List, peron & telgraf & BFS = RingQueue, nesne havuzu & geri alma & menü yığını = ArrayStack ...).
+Every gameplay mechanic runs on a custom pure-C# data structure built from scratch without built-in `Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ.
 
 ---
 
-## 2. Core Loops (Temel Oyun Döngüsü)
-
+## 2. Core Loops
 ```
-İSTASYON  →  YOLCULUK  →  PAZAR  →  GELİŞTİRME  →  (tekrar İSTASYON)
+STATION (Board / Trade)  ->  ROUTE PLAN (Map)  ->  JOURNEY (Canyons / Storms / Bandits)  ->  EXPAND TRAIN  ->  NEXT CITY
 ```
 
-| Adım | Oyuncu ne yapar? | Arkadaki veri yapısı |
+| Phase | Player Actions | Underlying Data Structure |
 | :--- | :--- | :--- |
-| **İstasyon** | Peronda sıradaki yolcular trene biner, telgraf haberleri akar, yeni vagon alınır. | `RingQueue` (`PlatformQueue`, `TelegraphFeed`), `ObjectPool` (`ArrayStack`) |
-| **Yolculuk** | Tren rayda ilerler. Haydutlar kancayı keser, tren ikiye bölünür, oyuncu geri gelip vagonları kurtarır. | `DoublyLinkedList` (`SplitAfter`, `Concat`) |
-| **Pazar** | Taşınan yük satılır, ürünler fiyata/ağırlığa göre sıralanır. | Insertion / Merge / Quick Sort |
-| **Geliştirme** | Kanyona ray döşenip yeni şehir bağlanır, hatalı hamle Ctrl+Z ile geri alınır. | `ArrayStack` + `IEditorCommand` (`TrackEditHistory`, `UIScreenStack`) |
+| **Station** | Summon & board impatient passengers (`+30 Gold`), buy cheap local goods, accept & complete city orders (`+100 Gold`). | `RingQueue` (`PlatformQueue`, `TelegraphFeed`), `ObjectPool` (`ArrayStack`), `CustomSorts` (`MergeSort`, `InsertionSort`, `HybridQuickSort`) |
+| **Route Planning** | Open the 5-city map `[M]`, inspect storm penalties, and switch tracks to the next destination. | `MinHeap` (`Dijkstra` with `TryUpdatePriority`), `RingQueue` (`BFS`) |
+| **Journey** | Repair 2 canyon bridges `[K]`, detach heavy wagons to reach storm shelters `[X]`, shoot bandit carts with turret clicks, or rewind 10s `[Shift]`. | `ArrayStack` (dual-stack Undo/Redo), `DoublyLinkedList` (`SplitAfter` / `Concat`), `RingBuffer` (500-frame zero-GC rewind), `MinHeap` (`EventScheduler`) |
+| **Caravan Growth** | Buy Cargo, Passenger, and Armored wagons; sort train order in-place `[C]`. | `DoublyLinkedList` (`AddLast`, `InsertAfter`, `Remove`), `MergeSortLinkedList` |
 
 ---
 
-## 3. MVP (Kontroller ve Temel Mekanik)
-
-### Şu an çalışan mekanikler (Sprint 1 + Sprint 2 + Sprint 3 + Sprint 4)
-
-| Tuş | Ne yapar? | Kod tarafı |
-| :--- | :--- | :--- |
-| **W / S** | Treni ray üstünde ileri / geri sürer | `LocomotiveController` |
-| **1** | Trenin sonuna Kargo Vagonu ekler (-1 Hız) | `AddLast` |
-| **2** | Trenin sonuna Yolcu Vagonu ekler (+4 Koltuk, -1 Hız) | `AddLast` + `PassengerCapacity` |
-| **3** | Kargo vagonlarının tam ortasına Zırhlı Vagon sokar (-2 Hız) | `InsertAfter` |
-| **4** | Sondaki vagonu siler (Kargo / Yolcu) | `Remove` (sondan, O(1)) |
-| **5** | Aradaki Zırhlı Vagonu söker (+2 Hız) | `Remove` (ortadan, O(1)) |
-| **Q** | Haydut saldırısı: kanca kopar, tren ikiye bölünür | `SplitAfter` |
-| **S ile geri yanaşma** | Kopan vagonlara değince tekrar bağlanır | `Concat` |
-| **E** | İstasyon peronuna yeni yolcu gelir | `PlatformQueue.JoinPlatform` + `ObjectPool.Get` |
-| **F** | İstasyondayken sıradaki yolcu trene biner | `PlatformQueue.TryBoardNext` + `ObjectPool.Release` |
-| **A / D** | Otomatik gelen telgraf geçmişinde önceki / sonraki gezer | `TelegraphFeed` (`RingQueue` + C# `event`) |
-| **Tab** | Ana Menü ve Kanyon Ray Editörünü açar / kapatır | `UIScreenStack` (`ArrayStack`) |
-| **Esc / Backspace** | Menüde her zaman bir önceki ekrana döner | `UIScreenStack.Back` |
-| **Space** *(Editörde)* | Kanyon karesine ray döşer / kaldırır | `SetTrackCommand` (`IEditorCommand`) |
-| **Ctrl+Z / Ctrl+Y** *(Editörde)* | Ray hamlesini Geri Al / İleri Al | `TrackEditHistory` (`_undo` / `_redo`) |
-
-**Temel kurallar:**
-- Lokomotif tek başına **15 m/s** hızla gider; Kargo/Yolcu vagonu **-1**, Zırhlı vagon **-2** hız düşürür (min 5 m/s).
-- Vagonlar arası mesafe **4 metre**; her vagon önündeki vagonu takip eder.
-- Her Yolcu Vagonu **4 koltuk** kapasitesi açar; peronda **20 saniye** bekleyen yolcu `IsCancelled = true` bayrağı alır ve atlanır.
-- Yolcu 3D modelleri yok edilmez (`Destroy` yok); `ArrayStack` tabanlı `ObjectPool` havuzunda tekrar kullanılır.
-- 60m–100m arasında 3D Kanyon Geçidi vardır; Kanyon Ray Editöründe kesintisiz ray tamamlandığında (`RingQueue` BFS) 3D Demir Köprü kurulur ve **Kanyon Şehrine (110m)** ulaşılır.
-
-### MVP'yi tamamlamak için kalanlar (Sprint 5–6)
-- Pazar ekranı, altın ekonomisi ve 4 sıralama algoritması (Sprint 5)
-- Zaman Pusulası (son 10 sn geri sarma — Ring Buffer), VIP yolcular (Min-Heap), rota bulma (BFS + Dijkstra) ve haydut saldırıları (Sprint 6)
+## 3. MVP (Controls & Core Mechanics)
+- **Modular Train Physics:** Base locomotive speed decreases with each attached wagon (`Cargo -1`, `Passenger -1`, `Armored -2` m/s). Wagons follow along curved Bezier branching tracks at `4m` spacing.
+- **5-City Economy:** Each city produces specific cheap goods and offers a `+100 Gold` revival order. Selling goods purchased at another city advances orders; accidental buys/sales can be undone with custom `ArrayStack` histories.
+- **Passengers:** Each Passenger Wagon holds 4 guests. Guests wait on the platform for 20s; expired guests receive an `IsCancelled` lazy-deletion flag and are skipped in `O(1)` on dequeue.
+- **Dual Canyon Bridges:** South (`Millhaven <-> Ironrock`) and North (`Ironrock <-> Coalpeak`) canyons stop the train until the player lays a continuous track validated by `BFS` (`RingQueue`), with full `O(1)` Undo/Redo (`ArrayStack`).
+- **Hazards & Rewind:**
+  - **Bandit Ambushes:** Pooled horse-drawn carts attack from both flanks. Players with Armored Wagons click carts to fire (`Physics.RaycastNonAlloc`) for `+25 Gold` each, or hold `[Shift]` to rewind 10s (`RingBuffer`).
+  - **Salt Storms:** Require `>= 27 m/s` to push through; heavy trains detach rear wagons `[X]`, reach the 3D Storm Shelter ahead, and reverse `[S]` to recouple (`Concat`).
 
 ---
 
-## 4. Win / Lose Conditions (Kazanma / Kaybetme)
-
-> ⚠️ Not: Bu koşullar slaytlarda açıkça tanımlanmadığı için ekibimizin tasarım kararıdır. Sprint 6'da oyuna eklenecektir.
-
-**Kazanma:**
-- Haritadaki son şehre (hedef istasyon) ulaşmak **ve**
-- Pazarda hedef altın miktarına (ör. 1000 altın) ulaşmak.
-
-**Kaybetme:**
-- Haydutlar kopan vagonlardaki tüm yükü yağmalar, trende hiç kargo kalmaz **ve**
-- Yeni vagon alacak kadar altın kalmaz (oyuna devam edilemez).
+## 4. Win / Lose Conditions
+- **Win Condition:** Complete the trade orders of all **5 cities** (`Millhaven`, `Ironrock`, `Saltplain`, `Silkkeep`, `Coalpeak`) to revive the entire steppe.
+- **Lose Condition:** During bandit ambushes, the train takes damage on its HP bar (`100 Base + 50 per Armored Wagon`). If HP reaches `0`, the player loses the engagement and can either **Retry from Previous City** safely or **Restart Game** from scratch.
 
 ---
 
-## 5. Visual and Auditory Style (Görsel ve İşitsel Stil)
-
-**Görsel:**
-- 3D izometrik kamera, Unity URP.
-- Hazır, sade **low-poly** modeller (sıfırdan modelleme yapılmaz).
-- 1887 bozkırı: toprak, kahverengi ve bej tonlar.
-- Lokomotif "Black Devotion": siyah gövde, turuncu kabin.
-- Kargo vagonu: petrol mavisi · Yolcu vagonu: yeşil (sarı pencereli) · Zırhlı vagon: koyu demir grisi.
-- Bozkır İstasyonu (20m), Kanyon Geçidi & Demir Köprü (60m–100m) ve Kanyon Şehri (110m).
-
-**İşitsel (planlanan):**
-- Buhar düdüğü, tekerlek tıkırtısı, kanca kenetlenme sesi.
-- Telgraf bip sesi, haydut saldırısında silah sesleri.
-- Sesler ücretsiz hazır ses paketlerinden alınacaktır.
+## 5. Visual & Auditory Style
+- **Visual Style:** Low-poly stylized 3D world built with **Kenney** 3D assets (`Train`, `Fantasy Town`, `Castle`, `Nature` kits) in Unity 6 URP, viewed from a high isometric camera (`46°`, auto-zooming higher during combat for clear visibility). Each city has distinct architecture (windmills, stone fortress, salt camp, domed caravanserai, coal silos) and 3D signboards.
+- **Auditory Style:** Sound effects and background music were intentionally kept out of scope for this semester to prioritize custom data structures, simulation architecture, and zero-GC performance.
 
 ---
 
-## 6. Out of Box (Kapsam Dışı Olanlar)
+## 6. Out of Box (Out of Scope)
+- Online multiplayer / networking
+- Procedural infinite world generation
+- Realistic derailment physics simulations
+- Voice acting, cinematics, and full audio mixing
+- Cloud saves and mobile/console ports
 
-Bu projede **yapılmayacak** olanlar:
-- Çok oyunculu (multiplayer) / online mod
-- Sıfırdan 3D modelleme ve karakter animasyonu
-- Gerçekçi fizik (raydan çıkma, devrilme simülasyonu)
-- Hikâye ara sahneleri ve seslendirme
-- Mobil / konsol sürümü
-- Prosedürel (sonsuz) harita üretimi
-- Uygulama içi satın alma
+---
 
-**Teknik kısıt (kapsam dışı değil, kural):** Oyun kodunda C#'ın hazır `Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort()` ve LINQ `OrderBy` kullanılmaz; hepsi elle yazılır ve birim testleriyle doğrulanır.
+## 7. Technical Debt & Future Improvements
+1. **Immediate-mode UI (`OnGUI`):** Menus, HUD cards, and the visual map currently use `OnGUI` for rapid iteration. Migrating to **Unity UI Toolkit** or modular **uGUI Canvas** views would improve maintainability and resolution scaling.
+2. **UI Controller Size:** `TrackEditorController.cs` currently coordinates multiple screens (Title, Map, Market, Bridge Editor, HUD) in one class and should be split into dedicated per-screen view controllers.
+3. **Audio & VFX Polish:** Adding steam whistles, rail clatter, cannon SFX, and particle effects is planned for post-semester polish.

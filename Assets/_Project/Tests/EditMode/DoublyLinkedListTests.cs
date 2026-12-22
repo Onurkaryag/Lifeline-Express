@@ -23,7 +23,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Lokomotif", train.Head.Next.Prev.Value);
         }
 
-        // 2. Araya zırhlı vagon sokma testi (Slayt 13: InsertAfter)
+        // 2. Mid-train armored wagon insertion (InsertAfter)
         [Test]
         public void InsertAfter_SlotsWagon_MidChain()
         {
@@ -56,7 +56,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(loco, tail.Prev);
         }
 
-        // 4. Haydutların kancayı kesmesi / Trenin ikiye bölünmesi (Slayt 13: SplitAfter)
+        // 4. Train breakaway split (SplitAfter)
         [Test]
         public void SplitAfter_BanditsCutCoupling_SplitsCaravanInTwo()
         {
@@ -80,7 +80,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Vagon 3", brokenWagons.Tail.Value);
         }
 
-        // 5. Kopan vagonların geri geri gelip tekrar bağlanması (Slayt 13: Concat)
+        // 5. Recoupling detached chain (Concat)
         [Test]
         public void Concat_Recouples_TwoCaravans()
         {
@@ -100,7 +100,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Vagon 2", frontTrain.Head.Next.Next.Value);
         }
 
-        // 6. Treni döner tabloda ters çevirme (Slayt 13: Reverse)
+        // 6. Reversing train order (Reverse)
         [Test]
         public void Reverse_Turntable_InvertsWagonOrder()
         {

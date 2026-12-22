@@ -10,14 +10,11 @@ namespace IronCaravan.Runtime
         Passenger
     }
 
-    /// <summary>
-    /// Slayt 11: Numbers live in assets, not in code (ScriptableObject).
-    /// Tasarımcıların kod açmadan vagon özelliklerini düzenlemesini sağlar.
-    /// </summary>
+    // ScriptableObject holding wagon stats as an asset instead of hard-coded values.
     [CreateAssetMenu(menuName = "Iron Caravan/Wagon", fileName = "Wagon_Definition")]
     public sealed class WagonDefinition : ScriptableObject
     {
-        [SerializeField] private string displayName = "Kargo Vagonu";
+        [SerializeField] private string displayName = "Cargo Wagon";
         [SerializeField] private WagonKind kind = WagonKind.Cargo;
         [SerializeField, Min(1)] private float mass = 12f;
         [SerializeField] private int capacity = 20;

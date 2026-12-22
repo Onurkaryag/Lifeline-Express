@@ -2,33 +2,20 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    /* =========================================================================
-       4. AŞAMA (SPRINT 4) - KANYON RAY HARİTASI VE RAY KOYMA KOMUTU
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 15 (200 steps undo) ve Slayt 21 (Canyon puzzle).
-       MANTIK: 8 x 5 karelik sade kanyon bulmacası.
-               - Başlangıç (Start) sol kenarda, Hedef Şehir (Goal) sağ kenarda.
-               - Ortada kanyon kayaları (Rock) var; oyuncu etrafından ray (Track) döşer.
-               - Yolun tamamlanıp tamamlanmadığı kendi RingQueue'muzla (BFS) kontrol edilir.
-       ========================================================================= */
-
     public enum TileKind
     {
-        Empty, // Boş arazi (ray döşenebilir)
-        Rock,  // Kanyon kayası (engel, ray döşenemez)
-        Track, // Oyuncunun döşediği demiryolu rayı
-        Start, // Başlangıç noktası
-        Goal   // Hedef şehir
+        Empty,
+        Rock,
+        Track,
+        Start,
+        Goal
     }
 
-    /// <summary>
-    /// Saf C# kanyon haritası ızgarası (Unity bağımsız).
-    /// </summary>
+    // Pure C# canyon track grid validated with BFS over RingQueue.
     public sealed class TrackGrid
     {
         private readonly TileKind[] _tiles;
 
-        // [HOCA DEĞİŞTİR DERSE]: Kanyon haritasının genişlik ve yüksekliği (varsayılan 8 x 5)
         public int Width { get; }
         public int Height { get; }
         public int StartX { get; private set; }
@@ -49,7 +36,6 @@ namespace IronCaravan.Simulation
             for (int i = 0; i < _tiles.Length; i++)
                 _tiles[i] = TileKind.Empty;
 
-            // Sol ortada Başlangıç, sağ ortada Hedef Şehir
             StartX = 0;
             StartY = Height / 2;
             GoalX = Width - 1;
@@ -58,7 +44,6 @@ namespace IronCaravan.Simulation
             SetTile(StartX, StartY, TileKind.Start);
             SetTile(GoalX, GoalY, TileKind.Goal);
 
-            // Ortada basit kanyon kayaları (bulmaca engeli)
             if (Width >= 8 && Height >= 5)
             {
                 SetTile(3, 1, TileKind.Rock);
@@ -68,7 +53,7 @@ namespace IronCaravan.Simulation
             }
         }
 
-        // 2. KANYON BULMACASI (Demirkaya <-> Kömürtepe Kuzey Dağ Kanyonu — daha zorlu kaya engelleri!)
+        // Second canyon layout with denser rock obstacles for the northern mountain pass
         public static TrackGrid CreateNorthernCanyon(int width = 8, int height = 5)
         {
             var grid = new TrackGrid(width, height);
@@ -105,7 +90,6 @@ namespace IronCaravan.Simulation
             _tiles[y * Width + x] = kind;
         }
 
-        // Sadece boş araziye ray koyulabilir veya var olan ray kaldırılabilir
         public bool CanEdit(int x, int y)
         {
             if (!IsInside(x, y)) return false;
@@ -113,7 +97,6 @@ namespace IronCaravan.Simulation
             return current == TileKind.Empty || current == TileKind.Track;
         }
 
-        // Haritanın mevcut kopyasını alır (Slayt 15: 200 adım Undo testinde karşılaştırma için)
         public TileKind[] Snapshot()
         {
             TileKind[] copy = new TileKind[_tiles.Length];
@@ -122,11 +105,7 @@ namespace IronCaravan.Simulation
             return copy;
         }
 
-        /* ---------------------------------------------------------------------
-           ISPATHCOMPLETE (Slayt 14 - BFS):
-           Başlangıçtan Hedef Şehre kesintisiz ray hattı bağlandı mı kontrol eder.
-           1. Aşamada kendi yazdığımız RingQueue kullanarak BFS taraması yapar!
-           --------------------------------------------------------------------- */
+        // O(V + E) BFS check from Start to Goal using RingQueue
         public bool IsPathComplete()
         {
             bool[] visited = new bool[_tiles.Length];
@@ -138,7 +117,6 @@ namespace IronCaravan.Simulation
             visited[startIdx] = true;
             queue.Enqueue(startIdx);
 
-            // 4 yön: Sağ, Sol, Aşağı, Yukarı
             int[] dx = { 1, -1, 0, 0 };
             int[] dy = { 0, 0, 1, -1 };
 
@@ -171,9 +149,7 @@ namespace IronCaravan.Simulation
         }
     }
 
-    /// <summary>
-    /// Slayt 15: Ray koyma veya kaldırma işlemini kapsülleyen Komut fişi.
-    /// </summary>
+    // Command encapsulating a single reversible tile edit
     public sealed class SetTrackCommand : IEditorCommand
     {
         private readonly TrackGrid _grid;
@@ -187,7 +163,7 @@ namespace IronCaravan.Simulation
             _grid = grid;
             _x = x;
             _y = y;
-            _previousTile = grid.GetTile(x, y); // Geri alabilmek için eski halini hatırla!
+            _previousTile = grid.GetTile(x, y);
             _newTile = newTile;
         }
 

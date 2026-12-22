@@ -28,7 +28,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(0, pool.AvailableCount);
         }
 
-        // 2. Slayt 12: İade edilen (Release) nesne tekrar kullanılmalı, yeni nesne üretilmemeli (Zero-GC)
+        // 2. Released objects are reused without allocating new instances
         [Test]
         public void Release_ThenGet_ReusesSameInstance_WithoutCreatingNew()
         {

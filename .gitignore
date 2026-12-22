@@ -1,4 +1,4 @@
-# Unity generated folders (Slayt 20 kuralı)
+# Unity generated folders
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -7,8 +7,9 @@
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
+UpgradeLog.htm
 
-# Visual Studio / Rider geçici dosyaları
+# IDE temporary files
 .vs/
 .idea/
 .gradle/

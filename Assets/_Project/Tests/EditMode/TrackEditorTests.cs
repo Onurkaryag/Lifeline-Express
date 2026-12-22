@@ -5,7 +5,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class TrackEditorTests
     {
-        // 1. Slayt 15: Temel Do -> Undo -> Redo döngüsü
+        // 1. Basic Do -> Undo -> Redo command cycle
         [Test]
         public void TrackEditHistory_Do_Undo_Redo_WorksCorrectly()
         {
@@ -33,7 +33,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(0, history.RedoCount);
         }
 
-        // 2. Slayt 15: Undo sonrası yeni bir hamle yapılırsa Redo yığını temizlenmeli ("a new branch began")
+        // 2. Executing a new command after Undo clears the Redo stack
         [Test]
         public void TrackEditHistory_NewCommand_ClearsRedoStack()
         {
@@ -50,7 +50,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsFalse(history.Redo());
         }
 
-        // 3. SLAYT 15'İN ÖZEL ŞARTI: "200 steps undone must restore the map exactly to its initial state"
+        // 3. Undoing 200 edits restores the grid to its exact initial snapshot
         [Test]
         public void TrackEditHistory_200Steps_Undone_RestoresExactInitialMap()
         {
@@ -115,7 +115,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsTrue(grid.IsPathComplete());
         }
 
-        // 5. Slayt 15: UIScreenStack - Menüde Geri (Back) her zaman bir önceki ekrana döner
+        // 5. UIScreenStack Back always returns to the previous screen
         [Test]
         public void UIScreenStack_Back_AlwaysReturnsToPreviousScreen()
         {

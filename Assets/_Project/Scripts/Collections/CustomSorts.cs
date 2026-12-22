@@ -2,27 +2,12 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    /* =========================================================================
-       5. AŞAMA (SPRINT 5) - 4 ÖZEL SIRALAMA ALGORİTMASI (CUSTOM SORTS)
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 7 (List.Sort, Array.Sort, OrderBy YASAK)
-                        ve Slayt 17 ("The right algorithm for every sort").
-       İÇERİK (4 ALGORİTMA):
-         1) InsertionSort        -> Envantere tek tek mal eklerken O(n)
-         2) MergeSort            -> Pazar tablosu için Kararlı (Stable) O(n log n)
-         3) HybridQuickSort      -> 10.000+ satırlık liderlik tablosu için O(n log n)
-         4) MergeSortLinkedList  -> Vagon Auto-Arrange: kopyalama yok, kancaları bağlar!
-       ========================================================================= */
+    // Custom sorting algorithms implemented without List.Sort, Array.Sort, or LINQ.
     public static class CustomSorts
     {
-        // [HOCA DEĞİŞTİR DERSE]: HybridQuickSort'un InsertionSort'a geçtiği eşik boyutu (varsayılan 16)
         private const int QuickSortInsertionThreshold = 16;
 
-        /* ---------------------------------------------------------------------
-           1. INSERTION SORT (Eklemeli Sıralama) - Slayt 17
-           NEREDE: Envantere tek tek eşya eklerken.
-           NEDEN:  Zaten neredeyse sıralı dizide O(n) hızında çalışır!
-           --------------------------------------------------------------------- */
+        // Insertion Sort: O(n) on nearly-sorted arrays, O(n^2) worst case.
         public static void InsertionSort<T>(T[] array, int count, Comparison<T> compare)
         {
             InsertionSortRange(array, 0, count - 1, compare);
@@ -35,7 +20,6 @@ namespace IronCaravan.Collections
                 T key = array[i];
                 int j = i - 1;
 
-                // key'den büyük olan elemanları bir sağa kaydır
                 while (j >= left && compare(array[j], key) > 0)
                 {
                     array[j + 1] = array[j];
@@ -46,12 +30,7 @@ namespace IronCaravan.Collections
             }
         }
 
-        /* ---------------------------------------------------------------------
-           2. MERGE SORT (Birleştirmeli Sıralama - KARARLI / STABLE) - Slayt 17
-           NEREDE: Çok sütunlu Pazar Tablosu (Fiyat, Ağırlık, Nadirlik).
-           NEDEN:  "Stable" olduğu için eşit değerli satırların önceki sırasını korur!
-           HIZ:    Her durumda garantili O(n log n).
-           --------------------------------------------------------------------- */
+        // Stable Merge Sort: guaranteed O(n log n); preserves relative order on equal keys.
         public static void MergeSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -78,7 +57,7 @@ namespace IronCaravan.Collections
 
             while (i <= mid && j <= right)
             {
-                // "<= 0" olması Kararlılık (Stability) garantisidir: eşitse soldaki önce gelir!
+                // <= 0 guarantees stability when keys are equal
                 if (compare(array[i], array[j]) <= 0)
                     buffer[k++] = array[i++];
                 else
@@ -92,12 +71,8 @@ namespace IronCaravan.Collections
                 array[idx] = buffer[idx];
         }
 
-        /* ---------------------------------------------------------------------
-           3. HYBRID QUICK SORT (Melez Hızlı Sıralama) - Slayt 17
-           NEREDE: 10.000+ satırlık liderlik tablosu ve Auto-Load sıralaması.
-           NEDEN:  Yerinde (in-place) çalışır, ekstra dizi harcamaz, ortalama O(n log n).
-                   Küçük parçalarda (<= 16) InsertionSort'a geçerek daha da hızlanır.
-           --------------------------------------------------------------------- */
+        // Hybrid Quick Sort: in-place O(n log n) average with median-of-three pivot
+        // and Insertion Sort cutoff for small partitions.
         public static void HybridQuickSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -110,7 +85,7 @@ namespace IronCaravan.Collections
             {
                 int pivotIndex = Partition(array, left, right, compare);
 
-                // Küçük parçayı özyinelemeli çağır, büyük parçada döngüyle devam et (Stack taşmasını önler)
+                // Recurse on smaller partition to keep stack depth O(log n)
                 if (pivotIndex - left < right - pivotIndex)
                 {
                     QuickSortRecursive(array, left, pivotIndex - 1, compare);
@@ -123,16 +98,13 @@ namespace IronCaravan.Collections
                 }
             }
 
-            // Kalan küçük parçayı InsertionSort ile temizle
             if (left < right)
-            {
                 InsertionSortRange(array, left, right, compare);
-            }
         }
 
         private static int Partition<T>(T[] array, int left, int right, Comparison<T> compare)
         {
-            // Üçün ortancası (Median-of-three) pivot seçimi: sıralı dizide bile O(n^2) olmasını önler
+            // Median-of-three pivot selection avoids worst-case O(n^2) on sorted input
             int mid = left + (right - left) / 2;
             if (compare(array[mid], array[left]) < 0) Swap(array, left, mid);
             if (compare(array[right], array[left]) < 0) Swap(array, left, right);
@@ -161,25 +133,17 @@ namespace IronCaravan.Collections
             array[b] = temp;
         }
 
-        /* ---------------------------------------------------------------------
-           4. LINKED LIST MERGE SORT (Bağlı Liste Üzerinde Merge Sort) - Slayt 17
-           NEREDE: Manevra Garı "Auto-Arrange" (Vagonları otomatik dizme).
-           NEDEN:  Diziye kopyalama YAPMAZ; doğrudan Prev ve Next kancalarını
-                   yeniden bağlayarak O(n log n) hızında sıralar!
-           --------------------------------------------------------------------- */
+        // Linked-list Merge Sort: O(n log n) by relinking Prev/Next pointers without copying to an array.
         public static void MergeSortLinkedList<T>(DoublyLinkedList<T> list, Comparison<T> compare)
         {
             if (list == null || list.Count <= 1) return;
 
             list.Head = SortNodes(list.Head, compare);
 
-            // Tail işaretçisini ve Head.Prev bağlantısını yeniden kur
             list.Head.Prev = null;
             var curr = list.Head;
             while (curr.Next != null)
-            {
                 curr = curr.Next;
-            }
             list.Tail = curr;
         }
 
@@ -187,9 +151,7 @@ namespace IronCaravan.Collections
         {
             if (head == null || head.Next == null) return head;
 
-            // Listeyi ortadan ikiye böl (Tavşan-Kaplumbağa yöntemi)
             DLNode<T> secondHalf = SplitMiddle(head);
-
             DLNode<T> left = SortNodes(head, compare);
             DLNode<T> right = SortNodes(secondHalf, compare);
 

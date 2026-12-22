@@ -2,29 +2,20 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    /* =========================================================================
-       6. AŞAMA (SPRINT 6) - SABİT KAPASİTELİ HALKA TAMPON (RING BUFFER / DEQUE)
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 16 ("Rewind: a fixed-capacity ring buffer").
-       MANTIK:
-         - Kayıt yaparken en eski kaydın üstüne yazar (Queue gibi -> PushBack).
-         - Geri sararken en yeni kayıttan geriye doğru çeker (Stack gibi -> TryPopBack).
-         - İkisi bir arada: Deque (Çift uçlu sabit boyutlu tampon).
-       HEDEF (SLAYT 16): 50 Hz x 10 saniye = 500 kayıt, struct, Zero-GC, < 4 MB!
-       PERFORMANS: PushBack ve TryPopBack işlemleri O(1) sabit zamanda çalışır.
-       ========================================================================= */
+    // Fixed-capacity circular buffer (deque) used for zero-GC rewind snapshots.
+    // Overwrites the oldest entry when full; PushBack and TryPopBack run in O(1).
     public sealed class RingBuffer<T>
     {
         private readonly T[] _items;
-        private int _start; // En eski kaydın indeksi
-        private int _end;   // Yeni kaydın yazılacağı indeks
+        private int _start;
+        private int _end;
         private int _count;
 
         public int Count => _count;
         public int Capacity => _items.Length;
         public bool IsEmpty => _count == 0;
 
-        // [HOCA DEĞİŞTİR DERSE]: 50 Hz x 10 saniye = 500 kayıt (Slayt 16)
+        // Default 500 slots = 10 seconds at 50 Hz FixedUpdate
         public RingBuffer(int capacity = 500)
         {
             if (capacity < 1) capacity = 500;
@@ -34,25 +25,19 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        /* ---------------------------------------------------------------------
-           PUSHBACK (Slayt 16 - O(1), Zero-GC):
-           Yeni anlık kaydı sona ekler. Kapasite dolduysa en eskinin üstüne yazar!
-           --------------------------------------------------------------------- */
+        // O(1), zero-GC; overwrites oldest slot when at capacity
         public void PushBack(in T item)
         {
             _items[_end] = item;
             _end = (_end + 1) % _items.Length;
 
             if (_count == _items.Length)
-                _start = (_start + 1) % _items.Length; // En eski kaydı düşür
+                _start = (_start + 1) % _items.Length;
             else
                 _count++;
         }
 
-        /* ---------------------------------------------------------------------
-           TRYPOPBACK (Slayt 16 - O(1), Zero-GC):
-           Geri sarma sırasında en yeni kaydı çeker. Boşsa false döner.
-           --------------------------------------------------------------------- */
+        // O(1), zero-GC; pops the most recent snapshot for rewind
         public bool TryPopBack(out T item)
         {
             if (_count == 0)

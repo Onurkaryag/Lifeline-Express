@@ -20,7 +20,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsTrue(queue.IsEmpty);
         }
 
-        // 2. Slayt 19'daki hocanın BİREBİR istediği dairesel taşma ve büyüme testi!
+        // 2. Circular wrap-around and dynamic growth test
         [Test]
         public void Enqueue_AfterWrap_GrowKeepsOrder()
         {
@@ -38,7 +38,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(Drain(q), Is.EqualTo(new[] { 3, 4, 5, 6, 7 }));
         }
 
-        // Slayt 19'daki kuyruğu diziye döken yardımcı metot
+        // Helper to drain a RingQueue into an array
         private int[] Drain(RingQueue<int> q)
         {
             int[] result = new int[q.Count];

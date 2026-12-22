@@ -2,21 +2,11 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    /* =========================================================================
-       6. AŞAMA (SPRINT 6) - OLAY ZAMANLAYICI VE VIP KUYRUĞU (EVENT SCHEDULER)
-       -------------------------------------------------------------------------
-       SLAYT REFERANSI: Slayt 6 (EventScheduler) ve Slayt 18 (VIP & World Events).
-       MANTIK: Kendi yazdığımız MinHeap<TItem, TPriority> ile çalışır.
-         - Dünya Olayları: Zamanı en yakın olan olay (Tuz Fırtınası, Haydut Dalgası)
-           en önce tetiklenir.
-         - VIP Yolcular: Vali (Öncelik 1) normal yolcuların (Öncelik 10) önüne geçer!
-       ========================================================================= */
-
     public enum WorldEventKind
     {
-        SaltStorm,  // Tuz Fırtınası (hattı yavaşlatır)
-        BanditWave, // Bozkır Haydut Dalgası
-        VipArrival  // Vali / VIP Yolcu perona gelir
+        SaltStorm,
+        BanditWave,
+        VipArrival
     }
 
     public sealed class ScheduledWorldEvent
@@ -35,6 +25,7 @@ namespace IronCaravan.Simulation
         }
     }
 
+    // Priority-based event scheduler and VIP queue backed by MinHeap.
     public sealed class EventScheduler
     {
         private readonly MinHeap<ScheduledWorldEvent, float> _events = new MinHeap<ScheduledWorldEvent, float>(16);
@@ -44,14 +35,14 @@ namespace IronCaravan.Simulation
         public int ScheduledEventCount => _events.Count;
         public int VipQueueCount => _vipQueue.Count;
 
-        // Yeni bir dünya olayını (fırtına / haydut dalgası) belirli saniyeye zamanlar (O(log n))
+        // O(log n)
         public void ScheduleEvent(WorldEventKind kind, string description, float triggerTime)
         {
             var evt = new ScheduledWorldEvent(_nextId++, kind, description, triggerTime);
             _events.Push(evt, triggerTime);
         }
 
-        // Zamanı gelmiş olan en yakın olayı çeker (zamanı gelmediyse false döner)
+        // Pops the earliest due event in O(log n) if triggerTime <= currentTime
         public bool TryPopDueEvent(float currentTime, out ScheduledWorldEvent dueEvent)
         {
             if (_events.TryPeek(out ScheduledWorldEvent next, out float nextTime) && nextTime <= currentTime)
@@ -64,7 +55,7 @@ namespace IronCaravan.Simulation
             return false;
         }
 
-        // Slayt 18: VIP Yolcu (örn. Vali -> priority 1) normal yolcunun (priority 10) önüne geçer!
+        // Enqueues a passenger by priority (lower number = higher priority)
         public void EnqueuePassenger(string name, int priority)
         {
             _vipQueue.Push(name, priority);

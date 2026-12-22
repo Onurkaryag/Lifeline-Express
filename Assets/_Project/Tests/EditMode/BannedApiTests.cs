@@ -6,9 +6,9 @@ using UnityEngine;
 namespace IronCaravan.Collections.Tests
 {
     /* =========================================================================
-       SLAYT 19 - YASAKLI API DENETİM TESTİ (BANNED API TESTS)
+       Static audit ensuring Collections and Simulation use no banned built-in APIs.
        -------------------------------------------------------------------------
-       SLAYT 7 & 17 & 19 KURALI:
+       Disallowed in gameplay logic:
          Oyun çekirdeğinde (Collections ve Simulation) C#'ın hazır
          Stack<>, Queue<>, LinkedList<>, PriorityQueue<>, Array.Sort,
          List.Sort ve LINQ (.OrderBy) kullanımı YASAKTIR!
