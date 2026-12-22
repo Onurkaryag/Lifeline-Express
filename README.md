@@ -1,5 +1,7 @@
 # Iron Caravan
 
+Language: **English** | [Türkçe (README_TR.md)](README_TR.md)
+
 A 3D isometric railway trading, management, and survival game set across the 1887 steppe — built in **Unity 6 (URP, C#)** where every core gameplay mechanic is powered by a custom-built data structure with zero built-in collections (`Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ) in gameplay logic.
 
 - **Author:** Onur Karyağ (`23120954`)
