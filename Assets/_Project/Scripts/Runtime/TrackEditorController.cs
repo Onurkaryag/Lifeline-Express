@@ -4,7 +4,7 @@ using IronCaravan.Simulation;
 
 namespace IronCaravan.Runtime
 {
-    // Handles HUD overlays, UIScreenStack navigation, 5-city market, canyon bridge editor, and route map.
+    // HUD panelleri, UIScreenStack menü geçişleri, 5 şehirli pazar, kanyon köprü editörü ve rota haritasını yönetir.
     public sealed class TrackEditorController : MonoBehaviour
     {
         private static bool _isScreenStackOpen = false;
@@ -76,7 +76,7 @@ namespace IronCaravan.Runtime
         private MarketBoard _market;
         private LocomotiveController _locomotive;
 
-        // 5-city graph for Dijkstra and BFS route planning
+        // Dijkstra ve BFS rota hesaplaması için 5 şehirli demiryolu grafı
         private RailGraph _steppeMap;
         private int _mapStartCity = 0;
         private int _mapGoalCity = 1;

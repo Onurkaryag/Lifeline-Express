@@ -84,12 +84,12 @@ namespace IronCaravan.Simulation
         public int[] Path;
     }
 
-    // Graph pathfinding using BFS (RingQueue) and weighted Dijkstra (MinHeap with decrease-key).
+    // RingQueue ile BFS (en az aktarma) ve MinHeap ile ağırlıklı Dijkstra (en hızlı rota) hesaplayıcı.
     public static class RoutePlanner
     {
         public const float DefaultStormFactor = 3f;
 
-        // O(V + E) unweighted shortest path (fewest hops) via RingQueue
+        // Ağırlıksız en az aktarmalı rotayı RingQueue BFS ile bulur — O(V + E)
         public static RouteResult FindFewestHopsBFS(RailGraph graph, int start, int goal)
         {
             int n = graph.Count;
@@ -125,7 +125,7 @@ namespace IronCaravan.Simulation
             return new RouteResult { Found = true, TotalCost = path.Length - 1, Path = path };
         }
 
-        // O((V + E) log V) weighted shortest path using MinHeap + TryUpdatePriority
+        // Mesafe ve 3x fırtına ağırlığını hesaba katarak en hızlı rotayı MinHeap + decrease-key ile bulur — O((V + E) log V)
         public static RouteResult FindFastestRouteDijkstra(RailGraph graph, int start, int goal, float stormFactor = DefaultStormFactor)
         {
             int n = graph.Count;
@@ -173,7 +173,7 @@ namespace IronCaravan.Simulation
             };
         }
 
-        // Builds the 5-city steppe railway graph used in gameplay and routing tests
+        // Oyun haritasındaki 5 şehirli demiryolu grafını oluşturur
         public static RailGraph CreateSteppeDemoMap()
         {
             var g = new RailGraph(5);

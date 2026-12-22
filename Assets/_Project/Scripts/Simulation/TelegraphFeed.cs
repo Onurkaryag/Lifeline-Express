@@ -3,7 +3,7 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // FIFO telegraph message feed backed by RingQueue and a direct C# event.
+    // RingQueue ve doğrudan C# event kullanan FIFO telgraf mesaj akışı.
     public sealed class TelegraphFeed
     {
         private readonly RingQueue<string> _messages;
@@ -18,14 +18,14 @@ namespace IronCaravan.Simulation
             _messages = new RingQueue<string>(initialCapacity);
         }
 
-        // O(1) amortized
+        // Mesajı kuyruğun sonuna ekler — O(1) amortize
         public void Send(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
             _messages.Enqueue(message);
         }
 
-        // O(1)
+        // Sıradaki mesajı çıkarıp abonelere bildirir — O(1)
         public bool DeliverNext(out string deliveredMessage)
         {
             if (_messages.TryDequeue(out deliveredMessage))

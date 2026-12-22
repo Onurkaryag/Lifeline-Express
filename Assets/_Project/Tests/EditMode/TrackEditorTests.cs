@@ -5,7 +5,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class TrackEditorTests
     {
-        // 1. Basic Do -> Undo -> Redo command cycle
+        // 1. Temel Do -> Undo -> Redo komut döngüsü
         [Test]
         public void TrackEditHistory_Do_Undo_Redo_WorksCorrectly()
         {
@@ -33,7 +33,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(0, history.RedoCount);
         }
 
-        // 2. Executing a new command after Undo clears the Redo stack
+        // 2. Undo sonrası yeni komut yapılınca Redo yığını temizlenir
         [Test]
         public void TrackEditHistory_NewCommand_ClearsRedoStack()
         {
@@ -50,7 +50,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsFalse(history.Redo());
         }
 
-        // 3. Undoing 200 edits restores the grid to its exact initial snapshot
+        // 3. 200 adım geri alınınca harita ilk haline birebir döner
         [Test]
         public void TrackEditHistory_200Steps_Undone_RestoresExactInitialMap()
         {
@@ -115,7 +115,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsTrue(grid.IsPathComplete());
         }
 
-        // 5. UIScreenStack Back always returns to the previous screen
+        // 5. UIScreenStack Back her zaman bir önceki ekrana döner
         [Test]
         public void UIScreenStack_Back_AlwaysReturnsToPreviousScreen()
         {

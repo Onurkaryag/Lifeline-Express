@@ -2,8 +2,8 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // Dual-stack Undo/Redo command history for the canyon track editor.
-    // Do, Undo, and Redo all run in O(1).
+    // Kanyon ray editörü için çift ArrayStack tabanlı Geri Al / İleri Al geçmişi.
+    // Do, Undo ve Redo işlemlerinin tamamı O(1) çalışır.
     public sealed class TrackEditHistory
     {
         private readonly ArrayStack<IEditorCommand> _undo = new ArrayStack<IEditorCommand>(64);
@@ -12,7 +12,7 @@ namespace IronCaravan.Simulation
         public int UndoCount => _undo.Count;
         public int RedoCount => _redo.Count;
 
-        // O(1); clears redo branch when a new command is executed
+        // Yeni komutu çalıştırır; yeni dal başladığı için redo yığınını temizler — O(1)
         public void Do(IEditorCommand cmd)
         {
             if (cmd == null) return;
@@ -22,7 +22,7 @@ namespace IronCaravan.Simulation
             _redo.Clear();
         }
 
-        // O(1)
+        // Son hamleyi geri alır ve redo yığınına taşır — O(1)
         public bool Undo()
         {
             if (_undo.TryPop(out IEditorCommand c))
@@ -34,7 +34,7 @@ namespace IronCaravan.Simulation
             return false;
         }
 
-        // O(1)
+        // Geri alınan hamleyi tekrar uygular ve undo yığınına taşır — O(1)
         public bool Redo()
         {
             if (_redo.TryPop(out IEditorCommand c))

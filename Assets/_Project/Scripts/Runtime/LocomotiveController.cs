@@ -7,7 +7,7 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Runtime
 {
-    // Thin MonoBehaviour bridging player input, 3D visuals, and TrainChain simulation.
+    // Oyuncu girdisi, 3D görseller ve saf C# TrainChain simülasyonu arasında köprü kuran ince MonoBehaviour.
     [RequireComponent(typeof(Rigidbody))]
     public sealed class LocomotiveController : MonoBehaviour
     {
@@ -48,7 +48,7 @@ namespace IronCaravan.Runtime
         private float _verticalInput;
         private float _currentSpeed = 0f;
 
-        // Zero-GC snapshot struct for 10s rewind (50 Hz x 10s = 500 frames)
+        // 10 saniyelik geri sarma için Zero-GC kayıt yapısı (50 Hz x 10 sn = 500 kare)
         private struct TimeSnapshot
         {
             public float Distance;
@@ -60,7 +60,7 @@ namespace IronCaravan.Runtime
         private readonly RingBuffer<TimeSnapshot> _timeCompass = new RingBuffer<TimeSnapshot>(500);
         private bool _isRewinding = false;
 
-        // Salt storm speed threshold and nearby 3D shelter state
+        // Tuz fırtınası hız eşiği ve 20m ilerideki 3D sığınak durumu
         public const float StormMinSpeedRequired = 27f;
         private bool _saltStormActive = false;
         private bool _saltStormTriggeredOnRoute = false;
@@ -197,7 +197,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           Cargo capacity calculated from active Cargo wagons.
+           Aktif kargo vagonlarından hesaplanan toplam yük kapasitesi.
            Bağlı her Kargo Vagonu (+10 ton) yük kapasitesi sağlar.
            --------------------------------------------------------------------- */
         public int CargoCapacity
@@ -217,7 +217,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           Passenger seat capacity calculated from active Passenger wagons.
+           Aktif yolcu vagonlarından hesaplanan toplam koltuk kapasitesi.
            Bağlı her Yolcu Vagonu (+4 koltuk) kapasite sağlar.
            --------------------------------------------------------------------- */
         public int PassengerCapacity
@@ -237,7 +237,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           Dynamic max speed reduced by attached wagon mass.
+           Eklenen vagon ağırlığına göre azalan dinamik azami hız.
            - Kargo / Yolcu vagonu: Her biri hızı 1 düşürür (-1)
            - Zırhlı vagon: Çelik zırhı ağır olduğu için hızı 2 düşürür (-2)
            - TUZ FIRTINASI: Fırtınada ilerlemek için en az 27 m/s hız gerekir!
@@ -334,7 +334,7 @@ namespace IronCaravan.Runtime
             if (_disabledBtnTex != null) Destroy(_disabledBtnTex);
         }
 
-        // Record and rewind Time Compass snapshots at fixed 50 Hz
+        // Zaman Pusulası kayıtlarını sabit 50 Hz FixedUpdate'te kaydeder ve geri sarar
         private void FixedUpdate()
         {
             if (TrackEditorController.IsMenuOpen) return;
@@ -348,7 +348,7 @@ namespace IronCaravan.Runtime
                     // Zamanı geri sararken kaybettiğin CAN (HP) da geri gelir!
                     CurrentHealth = Mathf.Clamp(snap.Health, 1, MaxHealth);
 
-                    // Restore detached wagons when rewinding past a split
+                    // Geri sarma sırasında kopmuş vagonları tekrar yerine bağlar
                     if (!snap.WasSplit && IsCaravanSplit)
                     {
                         ForceRecoupleFromTimeCompass();
@@ -400,13 +400,13 @@ namespace IronCaravan.Runtime
                 }
             }
 
-            // Read player input in Update
+            // Klavye girdilerini Update içinde okur
             _verticalInput = 0f;
             _isRewinding = false;
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                // Hold Left Shift to rewind up to 10s via RingBuffer
+                // Sol Shift basılı tutulunca RingBuffer ile 10 sn'ye kadar geri sarar
                 if (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed)
                 {
                     _isRewinding = true;
@@ -437,11 +437,11 @@ namespace IronCaravan.Runtime
                 if (keyboard.digit5Key.wasPressedThisFrame)
                     RemoveArmoredWagonFromMiddleVisual();
 
-                // [C]: Sort wagons in-place with LinkedList MergeSort
+                // [C]: Vagonları bağlı liste MergeSort ile yerinde sıralar
                 if (keyboard.cKey.wasPressedThisFrame)
                     AutoArrangeWagonsVisual();
 
-                // [X]: Detach rear wagons (SplitAfter) to shed weight during storms
+                // [X]: Fırtınada hafiflemek için arka vagonları SplitAfter ile ayırır
                 if (keyboard.xKey.wasPressedThisFrame)
                     SplitCaravanVisual();
 
@@ -645,7 +645,7 @@ namespace IronCaravan.Runtime
 
         private void LateUpdate()
         {
-            // Sync locomotive and wagon transforms along the active route
+            // Lokomotif ve vagonların 3D konumlarını aktif kavisli rayda günceller
             SteppeTrackNetwork.SampleActiveRoute(currentDistance, out Vector3 locoPos, out Quaternion locoRot);
             transform.SetPositionAndRotation(locoPos, locoRot);
 
@@ -817,7 +817,7 @@ namespace IronCaravan.Runtime
             _statusMessage = $"SplitAfter O(1)! Speed {EffectiveSpeed:F0} m/s. [S] to recouple.";
         }
 
-        // Auto-Arrange wagons via in-place LinkedList MergeSort
+        // Vagonları diziye kopyalamadan bağlı liste MergeSort ile düzenler
         private void AutoArrangeWagonsVisual()
         {
             if (_activeWagons.Count <= 1)

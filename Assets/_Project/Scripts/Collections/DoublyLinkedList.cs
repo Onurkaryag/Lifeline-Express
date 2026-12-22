@@ -2,6 +2,7 @@ using System;
 
 namespace IronCaravan.Collections
 {
+    // Çift yönlü bağlı listenin tek bir düğümü (önceki ve sonraki işaretçili)
     public sealed class DLNode<T>
     {
         public T Value;
@@ -16,16 +17,16 @@ namespace IronCaravan.Collections
         }
     }
 
-    // Doubly linked list supporting O(1) AddLast, InsertAfter, Remove, and Concat.
+    // Çift yönlü bağlı liste. AddLast, InsertAfter, Remove ve Concat O(1) çalışır.
     public sealed class DoublyLinkedList<T>
     {
-        public DLNode<T> Head;
-        public DLNode<T> Tail;
+        public DLNode<T> Head; // Listenin başı (Lokomotif)
+        public DLNode<T> Tail; // Listenin sonu (Son vagon)
         public int Count;
 
         public bool IsEmpty => Count == 0;
 
-        // O(1)
+        // Sona yeni düğüm ekler — O(1)
         public DLNode<T> AddLast(T v)
         {
             var node = new DLNode<T>(v);
@@ -46,7 +47,7 @@ namespace IronCaravan.Collections
             return node;
         }
 
-        // O(1) insertion directly after an existing node
+        // Verilen n düğümünün hemen arkasına yeni düğüm sokar — O(1)
         public DLNode<T> InsertAfter(DLNode<T> n, T v)
         {
             if (n == null)
@@ -68,7 +69,7 @@ namespace IronCaravan.Collections
             return newNode;
         }
 
-        // O(1) removal by relinking neighbor pointers
+        // Düğümü komşu bağlarını güncelleyerek kaydırmadan siler — O(1)
         public void Remove(DLNode<T> n)
         {
             if (n == null) return;
@@ -88,7 +89,7 @@ namespace IronCaravan.Collections
             Count--;
         }
 
-        // Splits the list after node n and returns the detached tail as a new list
+        // Listeyi n düğümünden sonrasıyla ikiye böler ve kopan parçayı döndürür
         public DoublyLinkedList<T> SplitAfter(DLNode<T> n)
         {
             if (n == null || n == Tail)
@@ -114,7 +115,7 @@ namespace IronCaravan.Collections
             return secondList;
         }
 
-        // O(1) concatenation of another list onto the tail
+        // Başka bir listeyi bu listenin sonuna tek seferde bağlar — O(1)
         public void Concat(DoublyLinkedList<T> other)
         {
             if (other == null || other.IsEmpty) return;
@@ -138,7 +139,7 @@ namespace IronCaravan.Collections
             other.Count = 0;
         }
 
-        // O(n) in-place reversal by swapping Prev and Next pointers
+        // Tüm Prev/Next bağlarını takas ederek listeyi yerinde ters çevirir — O(n)
         public void Reverse()
         {
             if (Count <= 1) return;

@@ -2,7 +2,7 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // Pure C# train simulation managing wagon order and following distances via DoublyLinkedList.
+    // DoublyLinkedList kullanarak vagon sırasını ve takip mesafelerini yöneten saf C# tren simülasyonu.
     public sealed class TrainChain
     {
         private readonly DoublyLinkedList<WagonState> _chain;
@@ -19,14 +19,14 @@ namespace IronCaravan.Simulation
             _chain.AddLast(new WagonState("Black Devotion", 0f, 0f));
         }
 
-        // O(1) append to tail
+        // Trenin sonuna yeni vagon ekler — O(1)
         public DLNode<WagonState> AttachWagon(string wagonName)
         {
             float lastDistance = _chain.Tail != null ? _chain.Tail.Value.Distance - _spacing : 0f;
             return _chain.AddLast(new WagonState(wagonName, lastDistance));
         }
 
-        // Inserts an armored wagon into the middle of the caravan using O(1) InsertAfter
+        // Zırhlı vagonu trenin ortasına InsertAfter ile sokar — O(1) ekleme
         public (DLNode<WagonState> Node, int InsertIndex) InsertArmoredInMiddle(string wagonName = "Zırhlı Vagon")
         {
             if (_chain.Head == null) return (null, -1);
@@ -47,7 +47,7 @@ namespace IronCaravan.Simulation
             return (newNode, targetWagonIndex);
         }
 
-        // O(1) removal; locomotive (Head) cannot be removed
+        // Vagonu zincirden çıkarır (lokomotif silinemez) — O(1)
         public bool RemoveWagon(DLNode<WagonState> node)
         {
             if (node == null || node == _chain.Head) return false;
@@ -56,7 +56,7 @@ namespace IronCaravan.Simulation
             return true;
         }
 
-        // Detaches the rear half of the train and returns it as a separate list
+        // Arka vagonları SplitAfter ile ayırıp yeni bir liste olarak döndürür
         public DoublyLinkedList<WagonState> SplitCaravan()
         {
             if (_chain.Count <= 1) return null;
@@ -69,14 +69,14 @@ namespace IronCaravan.Simulation
             return _chain.SplitAfter(current);
         }
 
-        // O(1) recoupling of a detached chain onto the rear
+        // Kopan vagon zincirini sona tekrar kenetler — O(1)
         public void Recouple(DoublyLinkedList<WagonState> detachedChain)
         {
             if (detachedChain == null || detachedChain.IsEmpty) return;
             _chain.Concat(detachedChain);
         }
 
-        // Sorts wagons in-place (Armored -> Passenger -> Cargo) by relinking nodes without copying to an array
+        // Vagonları diziye kopyalamadan bağlı liste MergeSort ile dizer (Zırhlı -> Yolcu -> Kargo)
         public void AutoArrange()
         {
             if (_chain.Count <= 2 || _chain.Head == null) return;
@@ -98,7 +98,7 @@ namespace IronCaravan.Simulation
             return 3;
         }
 
-        // Updates each wagon's track distance relative to the wagon ahead of it
+        // Her vagonun mesafesini önündeki vagondan spacing (4m) geride olacak şekilde günceller
         public void UpdateDistances(float locomotiveDistance)
         {
             if (_chain.Head == null) return;

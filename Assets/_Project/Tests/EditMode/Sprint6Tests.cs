@@ -8,7 +8,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class Sprint6Tests
     {
-        // 1. Fixed-capacity RingBuffer overwrites oldest and pops newest
+        // 1. Sabit kapasiteli RingBuffer en eskinin üstüne yazar, en yeniyi geri verir
         [Test]
         public void RingBuffer_OverwritesOldest_AndRewindsNewestFirst()
         {
@@ -28,7 +28,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual(598, prev);
         }
 
-        // 2. MinHeap ordering, FIFO tie-breaking, and decrease-key
+        // 2. MinHeap öncelik sırası, eşitlikte FIFO sırası ve decrease-key testi
         [Test]
         public void MinHeap_RespectsPriority_TieBreakArrivalOrder_AndDecreaseKey()
         {
@@ -47,7 +47,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Yolcu B",    heap.Pop()); // Öncelik 10 (ikinci gelen)
         }
 
-        // 3. EventScheduler VIP priority boarding and timed world events
+        // 3. EventScheduler VIP öncelikli biniş ve zamanlanmış dünya olayları
         [Test]
         public void EventScheduler_TriggersDueEvents_AndBoardsVipFirst()
         {
@@ -69,7 +69,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Vali", first);
         }
 
-        // 4. Dijkstra routes around 3x storm penalty edges
+        // 4. Dijkstra 3x fırtına cezalı hatların etrafından en hızlı rotayı bulur
         [Test]
         public void RoutePlanner_Dijkstra_AvoidsStormyLine()
         {
@@ -90,7 +90,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(stormRoute.Path, Is.EqualTo(new[] { 0, 2, 1 }));
         }
 
-        // 5. BFS finds fewest-hop route using RingQueue
+        // 5. BFS RingQueue kullanarak en az aktarmalı rotayı bulur
         [Test]
         public void RoutePlanner_BFS_FindsFewestHops()
         {
@@ -102,7 +102,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(bfs.Path, Is.EqualTo(new[] { 0, 1, 4 }));
         }
 
-        // 6. Dijkstra performance check on 200-station, 600-edge graph
+        // 6. 200 istasyonlu, 600 hatlı graf üzerinde Dijkstra performans testi
         [Test]
         public void RoutePlanner_Dijkstra_200Stations_600Lines_RunsFast()
         {

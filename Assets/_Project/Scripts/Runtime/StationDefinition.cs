@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace IronCaravan.Runtime
 {
-    // ScriptableObject holding station configuration data as an asset.
+    // İstasyon verilerini kod yerine Unity varlığı (asset) olarak tutan ScriptableObject.
     [CreateAssetMenu(menuName = "Iron Caravan/Station", fileName = "SO_Station")]
     public sealed class StationDefinition : ScriptableObject
     {

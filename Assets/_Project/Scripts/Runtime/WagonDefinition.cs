@@ -10,7 +10,7 @@ namespace IronCaravan.Runtime
         Passenger
     }
 
-    // ScriptableObject holding wagon stats as an asset instead of hard-coded values.
+    // Vagon özelliklerini kod yerine Unity varlığı (asset) olarak tutan ScriptableObject.
     [CreateAssetMenu(menuName = "Iron Caravan/Wagon", fileName = "Wagon_Definition")]
     public sealed class WagonDefinition : ScriptableObject
     {

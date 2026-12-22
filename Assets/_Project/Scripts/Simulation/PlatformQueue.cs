@@ -22,14 +22,14 @@ namespace IronCaravan.Simulation
             return (currentTime - ArrivalTime) >= Patience;
         }
 
-        // Lazy deletion flag avoids O(n) removal from the middle of the queue
+        // İptal bayrağı (lazy deletion) sayesinde kuyruğun ortasından O(n) silme yapılmaz
         public void Cancel()
         {
             IsCancelled = true;
         }
     }
 
-    // FIFO station passenger queue backed by RingQueue with lazy cancellation.
+    // İptal bayraklı FIFO yolcu peronu kuyruğu (RingQueue tabanlı).
     public sealed class PlatformQueue
     {
         private readonly RingQueue<Passenger> _queue;
@@ -42,7 +42,7 @@ namespace IronCaravan.Simulation
             _queue = new RingQueue<Passenger>(initialCapacity);
         }
 
-        // O(1) amortized
+        // Yeni yolcuyu peron kuyruğunun sonuna ekler — O(1) amortize
         public Passenger JoinPlatform(string passengerName, float currentTime = 0f, float patience = 15f)
         {
             var passenger = new Passenger(passengerName, currentTime, patience);
@@ -50,7 +50,7 @@ namespace IronCaravan.Simulation
             return passenger;
         }
 
-        // O(1) amortized; skips cancelled or expired passengers on dequeue
+        // İptal edilen veya sabrı biten yolcuları atlayarak sıradaki yolcuyu bindirir — O(1) amortize
         public bool TryBoardNext(float currentTime, out Passenger boardedPassenger)
         {
             while (_queue.TryDequeue(out Passenger next))

@@ -25,7 +25,7 @@ namespace IronCaravan.Simulation
         }
     }
 
-    // Priority-based event scheduler and VIP queue backed by MinHeap.
+    // MinHeap tabanlı zamanlanmış dünya olayları ve VIP öncelik kuyruğu.
     public sealed class EventScheduler
     {
         private readonly MinHeap<ScheduledWorldEvent, float> _events = new MinHeap<ScheduledWorldEvent, float>(16);
@@ -35,14 +35,14 @@ namespace IronCaravan.Simulation
         public int ScheduledEventCount => _events.Count;
         public int VipQueueCount => _vipQueue.Count;
 
-        // O(log n)
+        // Yeni bir dünya olayını belirli zamana planlar — O(log n)
         public void ScheduleEvent(WorldEventKind kind, string description, float triggerTime)
         {
             var evt = new ScheduledWorldEvent(_nextId++, kind, description, triggerTime);
             _events.Push(evt, triggerTime);
         }
 
-        // Pops the earliest due event in O(log n) if triggerTime <= currentTime
+        // Zamanı gelen en yakın olayı kuyruktan çeker — O(log n)
         public bool TryPopDueEvent(float currentTime, out ScheduledWorldEvent dueEvent)
         {
             if (_events.TryPeek(out ScheduledWorldEvent next, out float nextTime) && nextTime <= currentTime)
@@ -55,7 +55,7 @@ namespace IronCaravan.Simulation
             return false;
         }
 
-        // Enqueues a passenger by priority (lower number = higher priority)
+        // Yolcuyu öncelik değerine göre kuyruğa ekler (küçük sayı = yüksek öncelik)
         public void EnqueuePassenger(string name, int priority)
         {
             _vipQueue.Push(name, priority);

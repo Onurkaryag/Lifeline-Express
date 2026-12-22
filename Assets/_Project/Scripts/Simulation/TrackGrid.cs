@@ -11,7 +11,7 @@ namespace IronCaravan.Simulation
         Goal
     }
 
-    // Pure C# canyon track grid validated with BFS over RingQueue.
+    // RingQueue tabanlı BFS ile yol doğrulaması yapan saf C# kanyon ray ızgarası.
     public sealed class TrackGrid
     {
         private readonly TileKind[] _tiles;
@@ -53,7 +53,7 @@ namespace IronCaravan.Simulation
             }
         }
 
-        // Second canyon layout with denser rock obstacles for the northern mountain pass
+        // Kuzey dağ geçidi için daha yoğun kayalı ikinci kanyon düzeni
         public static TrackGrid CreateNorthernCanyon(int width = 8, int height = 5)
         {
             var grid = new TrackGrid(width, height);
@@ -105,7 +105,7 @@ namespace IronCaravan.Simulation
             return copy;
         }
 
-        // O(V + E) BFS check from Start to Goal using RingQueue
+        // Başlangıçtan hedefe kesintisiz ray hattı olup olmadığını RingQueue BFS ile kontrol eder — O(V + E)
         public bool IsPathComplete()
         {
             bool[] visited = new bool[_tiles.Length];
@@ -149,7 +149,7 @@ namespace IronCaravan.Simulation
         }
     }
 
-    // Command encapsulating a single reversible tile edit
+    // Tek bir geri alınabilir ray koyma/silme hamlesini temsil eden komut sınıfı
     public sealed class SetTrackCommand : IEditorCommand
     {
         private readonly TrackGrid _grid;

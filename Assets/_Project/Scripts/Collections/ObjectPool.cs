@@ -2,7 +2,7 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Stack-backed object pool for zero-GC object reuse. Get and Release run in O(1).
+    // ArrayStack tabanlı nesne havuzu (Zero-GC tekrar kullanım). Get ve Release O(1).
     public sealed class ObjectPool<T> where T : class
     {
         private readonly ArrayStack<T> _pool;
@@ -24,7 +24,7 @@ namespace IronCaravan.Collections
             _pool = new ArrayStack<T>(initialCapacity);
         }
 
-        // O(1)
+        // Havuzda hazır nesne varsa onu verir, yoksa yenisini üretir — O(1)
         public T Get()
         {
             T item = _pool.TryPop(out T pooledItem) ? pooledItem : _createFunc();
@@ -32,7 +32,7 @@ namespace IronCaravan.Collections
             return item;
         }
 
-        // O(1)
+        // Nesneyi yok etmek yerine havuza geri koyar — O(1)
         public void Release(T item)
         {
             if (item == null) return;

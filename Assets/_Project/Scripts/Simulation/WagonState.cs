@@ -1,6 +1,6 @@
 namespace IronCaravan.Simulation
 {
-    // Lightweight value type representing a wagon's runtime state (zero-GC).
+    // Tek bir vagonun hafif çalışma anı durumu (Zero-GC için struct).
     public struct WagonState
     {
         public string Name;

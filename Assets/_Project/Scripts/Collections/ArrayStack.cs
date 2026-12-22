@@ -2,7 +2,7 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Dynamic array-backed LIFO stack. Push/Pop/Peek run in O(1) amortized time.
+    // Dinamik dizi tabanlı LIFO (son giren ilk çıkar) yığın. Push/Pop/Peek O(1) amortize.
     public sealed class ArrayStack<T>
     {
         private T[] _items;
@@ -21,7 +21,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // O(1) amortized
+        // En üste eleman ekler — O(1) amortize
         public void Push(T item)
         {
             if (_count == _items.Length)
@@ -31,7 +31,7 @@ namespace IronCaravan.Collections
             _count++;
         }
 
-        // O(1)
+        // En üstteki elemanı çıkarıp döndürür — O(1)
         public T Pop()
         {
             if (_count == 0)
@@ -39,11 +39,11 @@ namespace IronCaravan.Collections
 
             _count--;
             T item = _items[_count];
-            _items[_count] = default; // Clear reference for GC
+            _items[_count] = default; // Referansı temizle (GC için)
             return item;
         }
 
-        // O(1) non-throwing pop
+        // Boşsa hata fırlatmadan false döner — O(1)
         public bool TryPop(out T item)
         {
             if (_count == 0)
@@ -58,7 +58,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // O(1)
+        // En üstteki elemana silmeden bakar — O(1)
         public T Peek()
         {
             if (_count == 0)
@@ -73,6 +73,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
+        // Dizi dolunca kapasiteyi 2 katına çıkarır
         private void Grow()
         {
             int newCapacity = _items.Length * 2;

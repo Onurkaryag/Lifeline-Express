@@ -5,7 +5,7 @@ using IronCaravan.Simulation;
 
 namespace IronCaravan.Runtime
 {
-    // Manages pooled bandit ambush waves, MinHeap scheduling, and zero-GC turret aiming.
+    // ObjectPool destekli haydut pusularını, MinHeap zamanlamasını ve Zero-GC top nişanını yönetir.
     public sealed class BanditWaveController : MonoBehaviour
     {
         [SerializeField] private int banditsPerWave = 4;
@@ -14,7 +14,7 @@ namespace IronCaravan.Runtime
         [SerializeField] private LocomotiveController locomotive;
         [SerializeField] private GameObject banditPrefab;
 
-        // Pre-allocated hit buffer for Physics.RaycastNonAlloc (zero-GC)
+        // Physics.RaycastNonAlloc için önceden ayrılmış sabit dizi (Zero-GC)
         private readonly RaycastHit[] _aimHits = new RaycastHit[8];
 
         private ObjectPool<GameObject> _banditPool;
@@ -68,7 +68,7 @@ namespace IronCaravan.Runtime
                 initialCapacity: 8
             );
 
-            // Schedules bandit waves along each route via MinHeap EventScheduler
+            // Her güzergahın ortasında MinHeap EventScheduler ile haydut dalgası planlar
             _scheduler = new EventScheduler();
             _lastAmbushedRouteId = -1;
             _wavesSpawnedCount = 0;
@@ -189,7 +189,7 @@ namespace IronCaravan.Runtime
                 _stormClearCooldown -= Time.deltaTime;
             }
 
-            // Schedule mid-route bandit ambush via EventScheduler
+            // Güzergah ortası haydut pususunu EventScheduler ile zamanla
             // Fırtınalı hatlarda (Tuzovası <-> İpekhan vb.) ÖNCE fırtına + sığınak + vagon bağlama biter,
             // haydutlar ANCAK ikinci yarıda (%58..%82) güvenli mesafede gelir!
             if (!_waveActive && _lastAmbushedRouteId != locomotive.RouteChangeCounter && _stormClearCooldown <= 0f)
@@ -265,7 +265,7 @@ namespace IronCaravan.Runtime
             // 3. Haydut araçlarını trenle paralel yarışacak şekilde hareket ettir!
             UpdateChasingBanditVehicles(now);
 
-            // Aim armored turret with zero-GC Physics.RaycastNonAlloc
+            // Zırhlı topu Zero-GC Physics.RaycastNonAlloc ile haydutlara yönelt
             var mouse = Mouse.current;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && locomotive.HasArmoredWagon)
             {
@@ -372,7 +372,7 @@ namespace IronCaravan.Runtime
         }
 
         /* ---------------------------------------------------------------------
-           Zero-GC aiming via Physics.RaycastNonAlloc using pre-allocated _aimHits.
+           Önceden ayrılmış _aimHits dizisiyle Zero-GC Physics.RaycastNonAlloc nişan alma.
            Oyuncunun fareyle tıkladığı haydut aracını bulur, Zırhlı Vagon topunu
            ona çevirip ateş eder ve aracı patlatır (+25 Altın)!
            --------------------------------------------------------------------- */

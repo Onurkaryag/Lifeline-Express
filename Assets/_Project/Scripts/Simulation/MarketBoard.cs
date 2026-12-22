@@ -2,7 +2,7 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // 5-city trade economy, dynamic rarity, order progression, and undo stacks.
+    // 5 şehirli ticaret ekonomisi, dinamik nadirlik, sipariş görevleri ve ArrayStack geri alma yığınları.
     public enum GoodCategory
     {
         Gida,
@@ -25,7 +25,7 @@ namespace IronCaravan.Simulation
         public int BasePrice;
         public int Weight;
         public int Rarity;
-        public CityId PurchasedAt; // Tracks origin city to prevent same-city buy/sell loops
+        public CityId PurchasedAt; // Aynı şehirde al-sat görev hilesini önlemek için alındığı şehri tutar
 
         public MarketGood(string name, GoodCategory category, int basePrice, int weight, int rarity, CityId purchasedAt = CityId.Degirmenkoy)
         {
@@ -69,7 +69,7 @@ namespace IronCaravan.Simulation
         private readonly MarketGood[] _inventory = new MarketGood[128];
         private int _inventoryCount = 0;
 
-        // Custom ArrayStack instances for refunding purchases and undoing sales
+        // Alım iadesi ve satış geri alma geçmişi için özel ArrayStack yığınları
         private readonly ArrayStack<PurchaseRecord> _purchaseHistory = new ArrayStack<PurchaseRecord>(128);
         private readonly ArrayStack<SaleRecord> _saleHistory = new ArrayStack<SaleRecord>(128);
 
@@ -360,7 +360,7 @@ namespace IronCaravan.Simulation
             return good.Rarity == 1 ? 2 : 3;
         }
 
-        // Stable MergeSort for market table columns (O(n log n))
+        // Pazar tablosu sütunları için kararlı (stable) MergeSort — O(n log n)
         public void SortByPrice(CityId city)
         {
             CustomSorts.MergeSort(_marketItems, _marketCount, (a, b) => GetPriceAt(a, city).CompareTo(GetPriceAt(b, city)));
@@ -376,7 +376,7 @@ namespace IronCaravan.Simulation
             CustomSorts.MergeSort(_marketItems, _marketCount, (a, b) => GetRarityAt(b, city).CompareTo(GetRarityAt(a, city)));
         }
 
-        // Maintains sorted inventory using InsertionSort (O(n) on nearly-sorted array)
+        // Envanteri sıralı tutmak için ekleme sonrası InsertionSort kullanır — O(n)
         public bool BuyGood(int marketIndex, int maxCargoWeight, CityId city)
         {
             if (marketIndex < 0 || marketIndex >= _marketCount) return false;
@@ -501,7 +501,7 @@ namespace IronCaravan.Simulation
             return true;
         }
 
-        // Ranks locally cheap goods by value-per-weight using HybridQuickSort and loads greedily
+        // Şehirdeki ucuz ürünleri kâr/ağırlık oranına göre HybridQuickSort ile sıralayıp otomatik yükler
         public int AutoLoadGreedy(int maxCargoWeight, CityId city)
         {
             MarketGood[] ranked = new MarketGood[_marketCount];

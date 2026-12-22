@@ -6,7 +6,7 @@ using IronCaravan.Simulation;
 
 namespace IronCaravan.Runtime
 {
-    // Manages city platform passenger boarding (PlatformQueue + ObjectPool) and telegraph events.
+    // Şehir peronunda yolcu binişini (PlatformQueue + ObjectPool) ve telgraf olaylarını yönetir.
     public sealed class StationController : MonoBehaviour
     {
         private struct WaitingVisual
@@ -28,7 +28,7 @@ namespace IronCaravan.Runtime
         private TelegraphFeed _telegraphFeed;
         private ObjectPool<GameObject> _passengerPool;
 
-        // Fixed buffers to avoid per-frame allocations
+        // Her karede bellek ayırmamak için sabit boyutlu diziler (Zero-GC)
         private readonly WaitingVisual[] _waitingVisuals = new WaitingVisual[16];
         private readonly string[] _telegraphHistory = new string[64];
         private readonly StringBuilder _patienceBuilder = new StringBuilder(128);
@@ -106,7 +106,7 @@ namespace IronCaravan.Runtime
             if (_borderGoldTex != null) Destroy(_borderGoldTex);
         }
 
-        // Subscribe to telegraph events in OnEnable
+        // Telgraf olayına OnEnable içinde abone ol
         private void OnEnable()
         {
             if (_telegraphFeed != null)
@@ -115,7 +115,7 @@ namespace IronCaravan.Runtime
             }
         }
 
-        // Unsubscribe from telegraph events in OnDisable
+        // Bellek sızıntısını önlemek için OnDisable içinde aboneliği kapat
         private void OnDisable()
         {
             if (_telegraphFeed != null)
@@ -143,7 +143,7 @@ namespace IronCaravan.Runtime
 
             float now = Time.time;
 
-            // Deliver queued telegraph messages in FIFO order
+            // Bekleyen telgraf mesajlarını FIFO sırasıyla teslim et
             if (_telegraphFeed.HasPending && now >= _nextAutoDeliverTime)
             {
                 _telegraphFeed.DeliverNext(out _);
@@ -161,7 +161,7 @@ namespace IronCaravan.Runtime
             }
             _wasAtStation = atStationNow;
 
-            // Expire impatient passengers with lazy cancellation
+            // Sabrı tükenen yolcuları iptal bayrağıyla işaretle
             CheckExpiredPassengers(now);
 
             // 4. Klavye girdilerini dinle (Tek El - Fare Yok)
@@ -275,7 +275,7 @@ namespace IronCaravan.Runtime
                 Passenger p = _waitingVisuals[i].Passenger;
                 if (p.IsExpired(currentTime))
                 {
-                    p.Cancel(); // Lazy cancel flag skipped on dequeue
+                    p.Cancel(); // İptal bayrağı; binişte otomatik atlanır
                     _passengerPool.Release(_waitingVisuals[i].Visual);
                     _waitingVisuals[i].Passenger = null;
                     _waitingVisuals[i].Visual = null;
@@ -325,7 +325,7 @@ namespace IronCaravan.Runtime
             return fallback;
         }
 
-        // Direct C# event callback for delivered telegraph messages
+        // Teslim edilen telgraf mesajlarını alan doğrudan C# event dinleyicisi
         private void HandleTelegraphMessage(string message)
         {
             if (_historyCount < _telegraphHistory.Length)

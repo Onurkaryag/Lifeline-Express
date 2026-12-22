@@ -2,7 +2,7 @@ using IronCaravan.Collections;
 
 namespace IronCaravan.Simulation
 {
-    // LIFO screen navigation stack backed by ArrayStack. Open and Back run in O(1).
+    // ArrayStack tabanlı LIFO menü ekran yığını. Open ve Back O(1) çalışır.
     public sealed class UIScreenStack
     {
         private readonly ArrayStack<string> _screens;
@@ -16,14 +16,14 @@ namespace IronCaravan.Simulation
             _screens = new ArrayStack<string>(initialCapacity);
         }
 
-        // O(1)
+        // Yeni ekranı yığının tepesine ekler — O(1)
         public void Open(string screenName)
         {
             if (string.IsNullOrEmpty(screenName)) return;
             _screens.Push(screenName);
         }
 
-        // O(1)
+        // Mevcut ekranı kapatıp bir önceki ekrana döner — O(1)
         public string Back()
         {
             _screens.TryPop(out _);

@@ -2,12 +2,12 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Circular array-backed FIFO queue. Enqueue and Dequeue run in O(1) amortized time.
+    // Dairesel dizi tabanlı FIFO (ilk giren ilk çıkar) kuyruk. Enqueue ve Dequeue O(1) amortize.
     public sealed class RingQueue<T>
     {
         private T[] _buffer;
-        private int _head;
-        private int _tail;
+        private int _head; // Sıranın başı (ilk çıkacak eleman)
+        private int _tail; // Sıranın sonu (yeni elemanın ekleneceği yer)
         private int _count;
 
         public int Count => _count;
@@ -25,18 +25,18 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // O(1) amortized
+        // Sıranın sonuna eleman ekler — O(1) amortize
         public void Enqueue(T item)
         {
             if (_count == _buffer.Length)
                 Grow();
 
             _buffer[_tail] = item;
-            _tail = (_tail + 1) % _buffer.Length;
+            _tail = (_tail + 1) % _buffer.Length; // Dizi sonuna gelince 0'a sarar
             _count++;
         }
 
-        // O(1)
+        // Sıranın başındaki elemanı çıkarır — O(1)
         public T Dequeue()
         {
             if (_count == 0)
@@ -49,7 +49,7 @@ namespace IronCaravan.Collections
             return item;
         }
 
-        // O(1) non-throwing dequeue
+        // Boşsa hata fırlatmadan false döner — O(1)
         public bool TryDequeue(out T item)
         {
             if (_count == 0)
@@ -62,7 +62,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // O(1)
+        // Sıranın başındaki elemana silmeden bakar — O(1)
         public T Peek()
         {
             if (_count == 0)
@@ -79,6 +79,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
+        // Kapasite dolunca 2 katı dizi açar ve dairesel sırayı 0'dan hizalar
         private void Grow()
         {
             int newCapacity = _buffer.Length * 2;

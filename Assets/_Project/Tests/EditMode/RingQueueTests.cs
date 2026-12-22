@@ -20,7 +20,7 @@ namespace IronCaravan.Collections.Tests
             Assert.IsTrue(queue.IsEmpty);
         }
 
-        // 2. Circular wrap-around and dynamic growth test
+        // 2. Dairesel sarma ve dinamik kapasite büyüme testi
         [Test]
         public void Enqueue_AfterWrap_GrowKeepsOrder()
         {
@@ -38,7 +38,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(Drain(q), Is.EqualTo(new[] { 3, 4, 5, 6, 7 }));
         }
 
-        // Helper to drain a RingQueue into an array
+        // Kuyruktaki tüm elemanları diziye aktaran yardımcı metot
         private int[] Drain(RingQueue<int> q)
         {
             int[] result = new int[q.Count];

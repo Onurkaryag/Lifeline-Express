@@ -1,6 +1,6 @@
 namespace IronCaravan.Simulation
 {
-    // Command pattern contract for reversible track editor actions.
+    // Ray editöründe geri alınabilir işlemler için Command deseni arayüzü.
     public interface IEditorCommand
     {
         void Execute();

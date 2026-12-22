@@ -2,12 +2,12 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Custom sorting algorithms implemented without List.Sort, Array.Sort, or LINQ.
+    // Hazır List.Sort / Array.Sort / LINQ kullanmadan yazılan 4 özel sıralama algoritması.
     public static class CustomSorts
     {
         private const int QuickSortInsertionThreshold = 16;
 
-        // Insertion Sort: O(n) on nearly-sorted arrays, O(n^2) worst case.
+        // Eklemeli Sıralama (Insertion Sort): Neredeyse sıralı dizide O(n), en kötü O(n^2).
         public static void InsertionSort<T>(T[] array, int count, Comparison<T> compare)
         {
             InsertionSortRange(array, 0, count - 1, compare);
@@ -30,7 +30,7 @@ namespace IronCaravan.Collections
             }
         }
 
-        // Stable Merge Sort: guaranteed O(n log n); preserves relative order on equal keys.
+        // Kararlı Birleştirmeli Sıralama (Stable Merge Sort): Her durumda O(n log n); eşitlerde sırayı korur.
         public static void MergeSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -57,7 +57,7 @@ namespace IronCaravan.Collections
 
             while (i <= mid && j <= right)
             {
-                // <= 0 guarantees stability when keys are equal
+                // <= 0 şartı eşit değerlerde soldakini öne alarak kararlılığı (stability) sağlar
                 if (compare(array[i], array[j]) <= 0)
                     buffer[k++] = array[i++];
                 else
@@ -71,8 +71,7 @@ namespace IronCaravan.Collections
                 array[idx] = buffer[idx];
         }
 
-        // Hybrid Quick Sort: in-place O(n log n) average with median-of-three pivot
-        // and Insertion Sort cutoff for small partitions.
+        // Melez Hızlı Sıralama (Hybrid Quick Sort): Yerinde O(n log n); küçük parçalarda InsertionSort'a geçer.
         public static void HybridQuickSort<T>(T[] array, int count, Comparison<T> compare)
         {
             if (count <= 1) return;
@@ -85,7 +84,7 @@ namespace IronCaravan.Collections
             {
                 int pivotIndex = Partition(array, left, right, compare);
 
-                // Recurse on smaller partition to keep stack depth O(log n)
+                // Küçük parçayı özyinelemeli çağırarak çağrı yığını derinliğini O(log n) tutar
                 if (pivotIndex - left < right - pivotIndex)
                 {
                     QuickSortRecursive(array, left, pivotIndex - 1, compare);
@@ -104,7 +103,7 @@ namespace IronCaravan.Collections
 
         private static int Partition<T>(T[] array, int left, int right, Comparison<T> compare)
         {
-            // Median-of-three pivot selection avoids worst-case O(n^2) on sorted input
+            // Üçün ortancası (median-of-three) pivot seçimi sıralı dizide O(n^2) olmasını önler
             int mid = left + (right - left) / 2;
             if (compare(array[mid], array[left]) < 0) Swap(array, left, mid);
             if (compare(array[right], array[left]) < 0) Swap(array, left, right);
@@ -133,7 +132,7 @@ namespace IronCaravan.Collections
             array[b] = temp;
         }
 
-        // Linked-list Merge Sort: O(n log n) by relinking Prev/Next pointers without copying to an array.
+        // Bağlı Liste Merge Sort: Diziye kopyalamadan Prev/Next bağlarını yeniden bağlayarak O(n log n) sıralar.
         public static void MergeSortLinkedList<T>(DoublyLinkedList<T> list, Comparison<T> compare)
         {
             if (list == null || list.Count <= 1) return;
@@ -158,6 +157,7 @@ namespace IronCaravan.Collections
             return MergeNodes(left, right, compare);
         }
 
+        // Listeyi yavaş/hızlı işaretçiyle ortadan ikiye böler
         private static DLNode<T> SplitMiddle<T>(DLNode<T> head)
         {
             DLNode<T> slow = head;

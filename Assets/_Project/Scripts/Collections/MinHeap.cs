@@ -3,21 +3,21 @@ using System.Collections.Generic;
 
 namespace IronCaravan.Collections
 {
-    // Binary min-heap with decrease-key support and FIFO tie-breaking for equal priorities.
-    // Push, Pop, and TryUpdatePriority all run in O(log n).
+    // Öncelik güncelleme (decrease-key) destekli ikili Min-Heap.
+    // Eşit öncelikte ilk eklenen önce çıkar (FIFO). Push, Pop ve TryUpdatePriority O(log n).
     public sealed class MinHeap<TItem, TPriority> where TPriority : IComparable<TPriority>
     {
         private struct Entry
         {
             public TItem Item;
             public TPriority Priority;
-            public long Sequence; // Secondary key to preserve arrival order on equal priority
+            public long Sequence; // Eşit öncelikte geliş sırasını koruyan ikincil anahtar
         }
 
         private Entry[] _heap;
         private int _count;
         private long _nextSequence;
-        private readonly Dictionary<TItem, int> _indexMap;
+        private readonly Dictionary<TItem, int> _indexMap; // Öncelik güncellemede O(1) indeks bulma
 
         public int Count => _count;
         public bool IsEmpty => _count == 0;
@@ -31,7 +31,7 @@ namespace IronCaravan.Collections
             _nextSequence = 0;
         }
 
-        // O(log n)
+        // Yeni elemanı önceliğiyle ekler ve yukarı taşır — O(log n)
         public void Push(TItem item, TPriority priority)
         {
             if (_count == _heap.Length)
@@ -48,7 +48,7 @@ namespace IronCaravan.Collections
             SiftUp(idx);
         }
 
-        // O(log n)
+        // En küçük öncelikli (en acil) elemanı çıkarıp döndürür — O(log n)
         public TItem Pop()
         {
             if (_count == 0)
@@ -82,7 +82,7 @@ namespace IronCaravan.Collections
             return true;
         }
 
-        // O(log n) decrease-key / priority update using the index map
+        // Kuyruktaki bir elemanın önceliğini günceller (Dijkstra decrease-key) — O(log n)
         public bool TryUpdatePriority(TItem item, TPriority newPriority)
         {
             if (!_indexMap.TryGetValue(item, out int idx))

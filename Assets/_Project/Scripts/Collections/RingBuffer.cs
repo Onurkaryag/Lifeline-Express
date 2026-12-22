@@ -2,20 +2,20 @@ using System;
 
 namespace IronCaravan.Collections
 {
-    // Fixed-capacity circular buffer (deque) used for zero-GC rewind snapshots.
-    // Overwrites the oldest entry when full; PushBack and TryPopBack run in O(1).
+    // Sabit kapasiteli dairesel tampon (Deque); zamanı geri sarma (Zero-GC) için kullanılır.
+    // Dolunca en eski kaydın üstüne yazar; PushBack ve TryPopBack O(1) çalışır.
     public sealed class RingBuffer<T>
     {
         private readonly T[] _items;
-        private int _start;
-        private int _end;
+        private int _start; // En eski kaydın indeksi
+        private int _end;   // Yeni kaydın yazılacağı indeks
         private int _count;
 
         public int Count => _count;
         public int Capacity => _items.Length;
         public bool IsEmpty => _count == 0;
 
-        // Default 500 slots = 10 seconds at 50 Hz FixedUpdate
+        // Varsayılan 500 kayıt = 50 Hz FixedUpdate ile tam 10 saniye
         public RingBuffer(int capacity = 500)
         {
             if (capacity < 1) capacity = 500;
@@ -25,7 +25,7 @@ namespace IronCaravan.Collections
             _count = 0;
         }
 
-        // O(1), zero-GC; overwrites oldest slot when at capacity
+        // Sona yeni kayıt ekler, dolduysa en eskinin üstüne yazar — O(1), Zero-GC
         public void PushBack(in T item)
         {
             _items[_end] = item;
@@ -37,7 +37,7 @@ namespace IronCaravan.Collections
                 _count++;
         }
 
-        // O(1), zero-GC; pops the most recent snapshot for rewind
+        // Geri sararken en son kaydı çeker — O(1), Zero-GC
         public bool TryPopBack(out T item)
         {
             if (_count == 0)

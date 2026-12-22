@@ -7,7 +7,7 @@ namespace IronCaravan.Collections.Tests
 {
     public class SortingAndMarketTests
     {
-        // 1. InsertionSort on nearly-sorted inventory
+        // 1. Neredeyse sıralı envanterde InsertionSort testi
         [Test]
         public void InsertionSort_SortsArrayCorrectly()
         {
@@ -17,7 +17,7 @@ namespace IronCaravan.Collections.Tests
             Assert.That(data, Is.EqualTo(new[] { 5, 10, 20, 25, 30, 40 }));
         }
 
-        // 2. MergeSort stability preserves relative order of equal keys
+        // 2. MergeSort kararlılık testi: eşit değerlerin önceki sırası korunur
         [Test]
         public void MergeSort_IsStable_PreservesPreviousOrderOnTies()
         {
@@ -38,7 +38,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Baharat", items[3].Name);
         }
 
-        // 3. HybridQuickSort on 10,000-entry leaderboard
+        // 3. 10.000 elemanlı liderlik tablosunda HybridQuickSort testi
         [Test]
         public void HybridQuickSort_Sorts10000Rows_InPlace()
         {
@@ -56,7 +56,7 @@ namespace IronCaravan.Collections.Tests
             }
         }
 
-        // 4. Linked-list MergeSort relinks nodes without array copy
+        // 4. Bağlı liste MergeSort: diziye kopyalamadan düğümleri yeniden bağlar
         [Test]
         public void MergeSortLinkedList_RelinksNodes_AndPreservesPrevNextLinks()
         {
@@ -86,7 +86,7 @@ namespace IronCaravan.Collections.Tests
             }
         }
 
-        // 5. TrainChain.AutoArrange keeps locomotive first and sorts wagons
+        // 5. TrainChain.AutoArrange: lokomotifi başta tutup vagonları sıralar
         [Test]
         public void TrainChain_AutoArrange_OrdersWagonsBehindLocomotive()
         {
@@ -105,7 +105,7 @@ namespace IronCaravan.Collections.Tests
             Assert.AreEqual("Kargo Vagonu",   train.Chain.Tail.Value.Name);
         }
 
-        // 6. Order accept, delivery, bonus payout, and city revival
+        // 6. Sipariş kabulü, teslimat, bonus ödemesi ve şehir canlandırma testi
         [Test]
         public void MarketBoard_PackageOrders_AndRefund_RevivesBothCities()
         {

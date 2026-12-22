@@ -6,9 +6,9 @@ using UnityEngine;
 namespace IronCaravan.Collections.Tests
 {
     /* =========================================================================
-       Static audit ensuring Collections and Simulation use no banned built-in APIs.
+       Collections ve Simulation klasörlerinde yasaklı hazır koleksiyon/LINQ kullanılmadığını doğrular.
        -------------------------------------------------------------------------
-       Disallowed in gameplay logic:
+       Oyun mantığında yasak olan API'ler:
          Oyun çekirdeğinde (Collections ve Simulation) C#'ın hazır
          Stack<>, Queue<>, LinkedList<>, PriorityQueue<>, Array.Sort,
          List.Sort ve LINQ (.OrderBy) kullanımı YASAKTIR!
