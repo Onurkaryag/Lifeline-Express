@@ -62,6 +62,13 @@ namespace IronCaravan.Simulation
             public int PaidPrice;
         }
 
+        private struct SaleRecord
+        {
+            public MarketGood Item; // Geldiği orijinal şehir (PurchasedAt) korunur!
+            public CityId SoldAt;
+            public int EarnedGold;
+        }
+
         // [HOCA DEĞİŞTİR DERSE]: Vagon fiyatları ve görev ödülü sabitleri (tam sayı)
         public const int PassengerWagonCost = 50;
         public const int CargoWagonCost = 80;
@@ -73,11 +80,13 @@ namespace IronCaravan.Simulation
         private readonly MarketGood[] _marketItems;
         private readonly int _marketCount;
 
-        private readonly MarketGood[] _inventory = new MarketGood[32];
+        private readonly MarketGood[] _inventory = new MarketGood[128];
         private int _inventoryCount = 0;
 
         // Yanlışlıkla alınan ürünü kuruşu kuruşuna iade etmek için kendi ArrayStack'imiz
-        private readonly ArrayStack<PurchaseRecord> _purchaseHistory = new ArrayStack<PurchaseRecord>(32);
+        private readonly ArrayStack<PurchaseRecord> _purchaseHistory = new ArrayStack<PurchaseRecord>(128);
+        // Görevi almadan yanlışlıkla satılan başka şehir mallarını sattığın kadar geri almak için ArrayStack!
+        private readonly ArrayStack<SaleRecord> _saleHistory = new ArrayStack<SaleRecord>(128);
 
         // Sol alttaki Kasa kutusunda son 4 altın hareketini göstermek için sabit dizi (Zero-GC)
         private readonly string[] _goldLog = new string[4];
@@ -143,6 +152,8 @@ namespace IronCaravan.Simulation
 
         public int MarketCount => _marketCount;
         public int InventoryCount => _inventoryCount;
+        public int UndoableSaleCount => _saleHistory.Count;
+        public void ClearSaleHistory() => _saleHistory.Clear();
 
         public MarketBoard(int startingGold = 100)
         {
@@ -172,7 +183,8 @@ namespace IronCaravan.Simulation
             get
             {
                 int total = 0;
-                for (int i = 0; i < _inventoryCount; i++)
+                int limit = _inventoryCount < _inventory.Length ? _inventoryCount : _inventory.Length;
+                for (int i = 0; i < limit; i++)
                     total += _inventory[i].Weight;
                 return total;
             }
@@ -434,14 +446,47 @@ namespace IronCaravan.Simulation
             Gold += earnedGold;
             RecordGoldLog($"<color=#66ff88><b>+{earnedGold} Altın</b></color>  ({item.Name} satışı)");
 
-            ApplyOrderDelivery(item, city, out bonusAwarded);
+            bool countedForOrder = ApplyOrderDelivery(item, city, out bonusAwarded);
             if (bonusAwarded)
             {
                 Gold += OrderCompletionBonus;
                 earnedGold += OrderCompletionBonus;
                 RecordGoldLog($"<color=#ffdd55><b>+{OrderCompletionBonus} Altın</b></color>  ({GetCityName(city)} Görev Ödülü!)");
             }
+            else if (!countedForOrder && item.PurchasedAt != city)
+            {
+                // Başka şehirden getirilip göreve sayılmadan satılan malı aynı fiyattan geri alabilme hakkı (ArrayStack!)
+                _saleHistory.Push(new SaleRecord { Item = item, SoldAt = city, EarnedGold = earnedGold });
+            }
 
+            return true;
+        }
+
+        /* ---------------------------------------------------------------------
+           SON SATIŞI GERİ AL (ArrayStack LIFO — Sattığın kadar & aynı fiyattan!)
+           Görevi almadan yanlışlıkla sattığın başka şehir mallarını çantaya geri koyar.
+           --------------------------------------------------------------------- */
+        public bool UndoLastSale(int maxCargoWeight, CityId currentCity, out string restoredName, out int paidGold)
+        {
+            restoredName = null;
+            paidGold = 0;
+
+            if (_saleHistory.Count == 0) return false;
+
+            SaleRecord last = _saleHistory.Peek();
+            if (last.SoldAt != currentCity) return false;
+            if (_inventoryCount >= _inventory.Length) return false;
+            if (Gold < last.EarnedGold) return false;
+            if (TotalInventoryWeight + last.Item.Weight > maxCargoWeight) return false;
+
+            _saleHistory.TryPop(out last);
+            Gold -= last.EarnedGold;
+            _inventory[_inventoryCount++] = last.Item;
+            CustomSorts.InsertionSort(_inventory, _inventoryCount, (a, b) => a.BasePrice.CompareTo(b.BasePrice));
+
+            restoredName = last.Item.Name;
+            paidGold = last.EarnedGold;
+            RecordGoldLog($"<color=#ffbb66><b>-{paidGold} Altın</b></color>  ({restoredName} satışı geri alındı)");
             return true;
         }
 
@@ -520,11 +565,13 @@ namespace IronCaravan.Simulation
             while (addedMore && _inventoryCount < _inventory.Length)
             {
                 addedMore = false;
-                for (int i = 0; i < cheapCount; i++)
+                for (int i = 0; i < cheapCount && _inventoryCount < _inventory.Length; i++)
                 {
                     MarketGood candidate = ranked[i];
                     int priceHere = GetPriceAt(candidate, city);
-                    if (Gold >= priceHere && TotalInventoryWeight + candidate.Weight <= maxCargoWeight &&
+                    if (_inventoryCount < _inventory.Length &&
+                        Gold >= priceHere &&
+                        TotalInventoryWeight + candidate.Weight <= maxCargoWeight &&
                         (IsNeededForOrder(candidate.Name) || boughtCount == 0))
                     {
                         Gold -= priceHere;
@@ -574,44 +621,45 @@ namespace IronCaravan.Simulation
             return lostCount;
         }
 
-        private void ApplyOrderDelivery(MarketGood item, CityId city, out bool bonusAwarded)
+        private bool ApplyOrderDelivery(MarketGood item, CityId city, out bool bonusAwarded)
         {
             bonusAwarded = false;
             int idx = (int)city;
-            if (!_orderAccepted[idx]) return;
+            if (!_orderAccepted[idx]) return false;
 
             // MANTIK KURALI: Aynı şehirde satın alınan mal o şehrin siparişine SAYILMAZ!
             // Gerçek ticaret için malın başka bir şehirden trenle taşınmış olması gerekir!
-            if (item.PurchasedAt == city) return;
+            if (item.PurchasedAt == city) return false;
 
+            bool counted = false;
             switch (city)
             {
                 case CityId.Degirmenkoy:
-                    if (item.Name == "Kömür")      DeliveredCoal++;
-                    else if (item.Name == "Bakır") DeliveredCopper++;
-                    else if (item.Name == "Demir") DeliveredIron++;
+                    if (item.Name == "Kömür")        { DeliveredCoal++;   counted = true; }
+                    else if (item.Name == "Bakır")   { DeliveredCopper++; counted = true; }
+                    else if (item.Name == "Demir")   { DeliveredIron++;   counted = true; }
                     break;
 
                 case CityId.Demirkaya:
-                    if (item.Name == "Buğday")       DeliveredWheat++;
-                    else if (item.Name == "Tuz")     DeliveredSalt++;
-                    else if (item.Name == "Baharat") DeliveredSpice++;
+                    if (item.Name == "Buğday")       { DeliveredWheat++;  counted = true; }
+                    else if (item.Name == "Tuz")     { DeliveredSalt++;   counted = true; }
+                    else if (item.Name == "Baharat") { DeliveredSpice++;  counted = true; }
                     break;
 
                 case CityId.Tuzovasi:
-                    if (item.Name == "Buğday")     TuzovasiWheat++;
-                    else if (item.Name == "Demir") TuzovasiIron++;
+                    if (item.Name == "Buğday")       { TuzovasiWheat++;   counted = true; }
+                    else if (item.Name == "Demir")   { TuzovasiIron++;    counted = true; }
                     break;
 
                 case CityId.Ipekhan:
-                    if (item.Name == "Tuz")        IpekhanSalt++;
-                    else if (item.Name == "Kömür") IpekhanCoal++;
+                    if (item.Name == "Tuz")          { IpekhanSalt++;     counted = true; }
+                    else if (item.Name == "Kömür")   { IpekhanCoal++;     counted = true; }
                     break;
 
                 case CityId.Komurtepe:
-                    if (item.Name == "Baharat")    KomurtepeSpice++;
-                    else if (item.Name == "Bakır") KomurtepeCopper++;
-                    else if (item.Name == "Demir") KomurtepeIron++;
+                    if (item.Name == "Baharat")      { KomurtepeSpice++;  counted = true; }
+                    else if (item.Name == "Bakır")   { KomurtepeCopper++; counted = true; }
+                    else if (item.Name == "Demir")   { KomurtepeIron++;   counted = true; }
                     break;
             }
 
@@ -620,6 +668,8 @@ namespace IronCaravan.Simulation
                 _bonusPaid[idx] = true;
                 bonusAwarded = true;
             }
+
+            return counted;
         }
     }
 }

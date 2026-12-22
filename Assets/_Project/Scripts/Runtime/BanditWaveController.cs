@@ -331,13 +331,13 @@ namespace IronCaravan.Runtime
             _remainingTime = locomotive.HasArmoredWagon ? 14f : (isFirstWarningWave ? 6.0f : 10.5f);
             _nextBanditShotTime = Time.time + 0.65f;
 
-            // İlk Haydut Saldırısında oyunu durdurup tam ortada net savunma/kaçış bilgisi ver!
+            // İlk Haydut Saldırısında oyunu durdurup tam ortada 2 net seçeneği açıkça anlat!
             TrackEditorController.ShowFirstTimeHazardPopup(
                 "bandit",
                 "HAYDUT AT ARABALARI PUSU KURDU!",
-                "<color=#ffdd66><b>Bozkır haydutları at arabalarıyla kervanına ateş açtı (Canın 0 HP olursa kargon yağmalanır)!</b></color>\n\n" +
-                "• <b>Zırhlı Vagon ([3] · 120 Altın):</b> Her Zırhlı Vagon trenine <b>+50 Max HP</b> ekler ve top açar! Kırmızı at arabalarına <b>FAREYLE TIKLAYIP</b> patlat (+25 Altın)!\n\n" +
-                "• <b>Görevler İlerledikçe Haydutlar Çoğalır:</b> 3'ten 7 arabaya kadar çıkarlar — birden fazla Zırhlı Vagon alarak canını 150-250 HP'ye yükselt!"
+                "<color=#ffdd66><b>Bozkır haydutları iki yandan kervanına ateş açtı! Durumuna göre seç:</b></color>\n\n" +
+                "• <b>1) Zırhlı Vagonun Varsa (EN HIZLI):</b> <b>[3] Zırhlı Vagon</b> (+50 Max HP & Top) ile kırmızı at arabalarına <b>FAREYLE TIKLAYIP</b> zaman kaybetmeden yol üstünde patlat (+25 Altın)!\n\n" +
+                "• <b>2) Alternatif Kaçış ([Shift] Basılı Tut):</b> Zırhlı vagonun yoksa veya yetişemiyorsan <b>[Shift] basılı tutup zamanı geri sararak</b> pusudan ve hasardan kurtulabilirsin."
             );
         }
 
@@ -508,8 +508,8 @@ namespace IronCaravan.Runtime
             GUI.DrawTexture(new Rect(x + 2f, 66f, w - 4f, 82f), _alertBg);
 
             string msg = locomotive.HasArmoredWagon
-                ? $"ACİL — HAYDUT SALDIRISI! Kırmızı araçlara FAREYLE TIKLA! (Kalan: {_activeCount} · {_remainingTime:F1} sn)"
-                : $"ACİL — HAYDUT SALDIRISI! Zırhlı Vagon YOK ({_remainingTime:F1} sn) — [3] ile Zırhlı Al!";
+                ? $"HAYDUT SALDIRISI! Zırhlı topun hazır — kırmızı araçlara FAREYLE TIKLA (+25 Altın)! (Kalan: {_activeCount} · {_remainingTime:F1} sn)"
+                : $"HAYDUT SALDIRISI! Zırhlı Vagonun YOK ([3] ile alabilirsin · {_remainingTime:F1} sn)";
             GUI.Label(new Rect(x + 10f, 68f, w - 20f, 44f), msg, _alertTextStyle);
 
             // HAYDUT SALDIRISI BOYUNCA GÖRÜNEN TREN CAN BARI (Her Zırhlı Vagon +50 Max HP ekler!)
@@ -521,18 +521,23 @@ namespace IronCaravan.Runtime
                 hpRatio > 0.35f ? _hpGreenTex : _hpRedTex);
             GUI.Label(hpOuter, $"<size=13><b>TREN CANI: {locomotive.CurrentHealth} / {locomotive.MaxHealth} HP  (Zırhlı Vagon: {locomotive.ArmoredWagonCount})</b></size>", _alertTextStyle);
 
-            // CAN %50'NİN ALTINA DÜŞTÜĞÜNDE ANINDA FARK EDİLEN YANIP SÖNEN ZAMAN PUSULASI ([Shift]) UYARISI!
-            if (hpRatio <= 0.50f)
-            {
-                float rPulse = Mathf.PingPong(Time.unscaledTime * 5.5f, 1f);
-                Rect hintRect = new Rect(x, 156f, w, 46f);
-                GUI.DrawTexture(hintRect, rPulse > 0.45f ? _rewindHintBorderTex : _alertBorder);
-                GUI.DrawTexture(new Rect(hintRect.x + 2.5f, hintRect.y + 2.5f, hintRect.width - 5f, hintRect.height - 5f),
-                    rPulse > 0.45f ? _rewindHintBgTex : _alertBg);
-                GUI.Label(new Rect(hintRect.x + 10f, hintRect.y + 4f, hintRect.width - 20f, hintRect.height - 8f),
-                    "<color=#99ffff><size=15><b>CANIN %50 ALTI! [Shift] BASILI TUT → ZAMANI GERİ SARIP CANINI VE TRENİ KURTAR!</b></size></color>",
-                    _alertTextStyle);
-            }
+            // ZAMAN PUSULASI ([Shift]) DURUMA GÖRE NET ANLATILIR (Zorunlu değil — Zırhlı yoksa veya yetişemezsen alternatif!)
+            bool isCritical = hpRatio <= 0.50f;
+            float rPulse = Mathf.PingPong(Time.unscaledTime * (isCritical ? 6.0f : 2.0f), 1f);
+            Rect hintRect = new Rect(x, 156f, w, 46f);
+            GUI.DrawTexture(hintRect, (isCritical && rPulse > 0.45f) ? _alertBorder : _rewindHintBorderTex);
+            GUI.DrawTexture(new Rect(hintRect.x + 2.5f, hintRect.y + 2.5f, hintRect.width - 5f, hintRect.height - 5f),
+                (isCritical && rPulse > 0.45f) ? _alertBg : _rewindHintBgTex);
+
+            string rewindMsg;
+            if (isCritical)
+                rewindMsg = "<color=#ffee55><size=15><b>CANIN %50 ALTI! Yetişemiyorsan [Shift] BASILI TUT → Zamanı geri sarıp treni kurtar!</b></size></color>";
+            else if (locomotive.HasArmoredWagon)
+                rewindMsg = "<color=#aaffff><size=13><b>Alternatif (İsteğe Bağlı):</b> Vurmak daha hızlıdır; zorlanırsan <b>[Shift] basılı tutup</b> zamanı geri sarabilirsin.</size></color>";
+            else
+                rewindMsg = "<color=#99ffff><size=14><b>ZIRHLI VAGONUN YOK! [Shift] BASILI TUT → Zamanı geri sarıp hasar almadan kurtul!</b></size></color>";
+
+            GUI.Label(new Rect(hintRect.x + 10f, hintRect.y + 4f, hintRect.width - 20f, hintRect.height - 8f), rewindMsg, _alertTextStyle);
         }
     }
 }

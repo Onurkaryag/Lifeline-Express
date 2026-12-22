@@ -69,7 +69,7 @@ namespace IronCaravan.Runtime
         }
 
         // Tren şu an 5 şehirden hangisinin peronunda? (Değilse -1)
-        private int CurrentCityIndex => locomotive != null ? SteppeTrackNetwork.GetNearestCity(locomotive.transform.position, 16f) : -1;
+        private int CurrentCityIndex => locomotive != null ? SteppeTrackNetwork.GetNearestCity(locomotive.transform.position, 18f) : -1;
         private bool IsTrainAtStation => CurrentCityIndex >= 0;
 
         // Okunaklı koyu arayüz stilleri (Bir kez oluşturulur - Zero-GC)
@@ -409,7 +409,7 @@ namespace IronCaravan.Runtime
 
             _headerStyle = new GUIStyle
             {
-                fontSize = 17,
+                fontSize = 20,
                 fontStyle = FontStyle.Bold,
                 richText = true
             };
@@ -417,7 +417,7 @@ namespace IronCaravan.Runtime
 
             _textStyle = new GUIStyle
             {
-                fontSize = 15,
+                fontSize = 16,
                 richText = true,
                 wordWrap = true
             };
@@ -435,9 +435,9 @@ namespace IronCaravan.Runtime
             GUI.contentColor = Color.white;
             EnsureStyles();
 
-            // SAĞ ÜSTTE SADE, ÇAKIŞMASIZ İSTASYON & YOLCU PERONU KUTUSU (Telgraf artık üst ortada kocaman çıkar!)
-            float w = 330f;
-            float h = 152f;
+            // SAĞ ÜSTTE BÜYÜK, OKUNAKLI İSTASYON & YOLCU PERONU PANELİ
+            float w = 355f;
+            float h = 196f;
             float x = Screen.width - w - 12f;
             float y = 12f;
             int capacity = locomotive != null ? locomotive.PassengerCapacity : 0;
@@ -448,18 +448,30 @@ namespace IronCaravan.Runtime
             int nearCity = CurrentCityIndex;
             string activeStationTitle = nearCity >= 0
                 ? $"{SteppeTrackNetwork.CityNames[nearCity].ToUpper()} PERONU"
-                : "BOZKIR YOLU (İstasyonda Değil)";
-            GUI.Label(new Rect(x + 12f, y + 8f, w - 24f, 24f), activeStationTitle, _headerStyle);
+                : "BOZKIR YOLU";
+            GUI.Label(new Rect(x + 14f, y + 10f, w - 28f, 28f), activeStationTitle, _headerStyle);
 
             string dockStatus = nearCity < 0
-                ? "<color=#ffdd66>Bir şehir peronuna yanaşın</color>"
+                ? "<color=#ffdd66>Yolcu için bir şehir peronuna yanaşın</color>"
                 : (DisembarkablePassengersCount > 0
                     ? $"<color=#ffeb55><b>▶ [F] İLE {DisembarkablePassengersCount} YOLCUYU İNDİR! (+{DisembarkablePassengersCount * MarketBoard.PassengerTicketReward} Altın)</b></color>"
-                    : "<color=#66ff88><b>[E] Yolcu Çağır · [F] İndir / Bindir</b></color>");
+                    : "<color=#66ff88><b>[E] Yolcu Çağır  ·  [F] İndir / Bindir</b></color>");
 
-            GUI.Label(new Rect(x + 12f, y + 36f, w - 24f, 24f), dockStatus, _textStyle);
-            GUI.Label(new Rect(x + 12f, y + 66f, w - 24f, 24f), $"<b>Peronda:</b> {_waitingCount}   |   <b>Trende:</b> {TotalBoardedCount}/{capacity}   |   <b>Havuz:</b> {_passengerPool.AvailableCount}", _textStyle);
-            GUI.Label(new Rect(x + 12f, y + 96f, w - 24f, 44f), $"<b>Sabır:</b> <color=#ffee99>{BuildPatienceSummary()}</color>", _textStyle);
+            GUI.Label(new Rect(x + 14f, y + 40f, w - 28f, 26f), dockStatus, _textStyle);
+            GUI.DrawTexture(new Rect(x + 14f, y + 70f, w - 28f, 1f), _borderGoldTex);
+
+            GUI.Label(new Rect(x + 14f, y + 78f, w - 28f, 26f),
+                $"<b>Perondaki Yolcular:</b>  <color=#88ddff><b>{_waitingCount}</b></color>   <color=#8899aa><size=13>(Havuz: {_passengerPool.AvailableCount})</size></color>",
+                _textStyle);
+
+            string trainSeatColor = TotalBoardedCount > 0 ? "#66ff88" : "#ffdd66";
+            GUI.Label(new Rect(x + 14f, y + 108f, w - 28f, 26f),
+                $"<b>Trendeki Yolcular:</b>   <color={trainSeatColor}><b>{TotalBoardedCount} / {capacity}</b></color> <color=#aabbcc><size=14>koltuk</size></color>",
+                _textStyle);
+
+            GUI.Label(new Rect(x + 14f, y + 138f, w - 28f, 48f),
+                $"<b>Yolcu Sabrı:</b> <color=#ffee99><size=15>{BuildPatienceSummary()}</size></color>",
+                _textStyle);
         }
     }
 }

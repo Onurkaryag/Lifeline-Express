@@ -46,7 +46,7 @@ namespace IronCaravan.Runtime
 
         [Header("Kamera Ayarları")]
         [SerializeField] private Camera mainCamera;
-        [SerializeField] private Vector3 cameraOffset = new Vector3(14f, 15f, -14f);
+        [SerializeField] private Vector3 cameraOffset = new Vector3(15f, 22f, -15f);
 
         [Header("Önbelleğe Alınan Referanslar")]
         [SerializeField] private Rigidbody rb;
@@ -426,7 +426,7 @@ namespace IronCaravan.Runtime
                 if (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed)
                 {
                     _isRewinding = true;
-                    _statusMessage = $"⏳ ZAMAN GERİ SARILIYOR... ({_timeCompass.Count / 50f:F1} sn kaldı)";
+                    _statusMessage = $"⏳ GERİ SARILIYOR ({_timeCompass.Count / 50f:F1} sn)";
                     return;
                 }
 
@@ -537,20 +537,20 @@ namespace IronCaravan.Runtime
                                 "canyon",
                                 "KANYON UÇURUMU — KÖPRÜ YIKIK!",
                                 "<color=#ffdd66><b>Önündeki kanyon köprüsü yıkık olduğu için tren uçurum kenarında durdu!</b></color>\n\n" +
-                                "• <b>Köprü Kur:</b> Üstte yanıp sönen <b>[Köprü [K]]</b> butonuna tıkla, kayaların etrafından ray döşeyip 3D demir köprüyü kur!\n\n" +
+                                "• <b>Köprü Kur:</b> <b>[K]</b> tuşuna bas veya üstte yanıp sönen <b>[Köprü [K]!]</b> butonuna tıkla, kayaların etrafından ray döşeyip 3D köprüyü kur!\n\n" +
                                 "• <b>Alternatif Rota:</b> İstersen <b>[Harita [M]]</b>'den Tuzovası üzerinden dolanarak da geçebilirsin."
                             );
                             TrackEditorController.PushBigBanner(
-                                "KANYON KÖPRÜSÜ YIKIK! Üstteki yanıp sönen [KÖPRÜ KUR] butonuna tıklayın (veya [M] ile Tuzovası'ndan dolanın)!",
+                                "KANYON KÖPRÜSÜ YIKIK! [K] tuşuna basın veya üstteki [Köprü [K]!] butonuna tıklayın (ya da [M] ile dolanın)!",
                                 isWarning: true);
                         }
                         IsBlockedByCanyon = true;
-                        _statusMessage = "Kanyon Köprüsü yıkık! Üstteki [KÖPRÜ KUR] butonuna tıklayın!";
+                        _statusMessage = "Köprü yıkık! [K] ile kur veya [M] dolan!";
                     }
                     else
                     {
                         IsBlockedByCanyon = false;
-                        _statusMessage = $"{TrackEditorController.SelectedCityName} şehrine vardınız! [M] ile yeni rota seçin.";
+                        _statusMessage = $"{TrackEditorController.SelectedCityName} vardın! [M] ile rota seç.";
                     }
                 }
                 else
@@ -681,12 +681,15 @@ namespace IronCaravan.Runtime
 
             CheckRecoupleCondition();
 
-            // Geniş izometrik kamera 260m x 240m haritada lokomotifi X ve Z ekseninde akıcı takip eder!
+            // Geniş ve yüksek açılı (46°) izometrik kamera: tren, tüm vagonlar ve her iki yandaki haydutlar %100 görünür!
             if (mainCamera != null)
             {
-                Vector3 targetCamPos = locoPos + cameraOffset;
+                Vector3 activeOffset = BanditWaveController.IsWaveActive
+                    ? new Vector3(cameraOffset.x + 2f, cameraOffset.y + 4f, cameraOffset.z - 2f)
+                    : cameraOffset;
+                Vector3 targetCamPos = locoPos + activeOffset;
                 mainCamera.transform.position = Vector3.Lerp(mainCamera.transform.position, targetCamPos, Time.deltaTime * 8f);
-                mainCamera.transform.rotation = Quaternion.Euler(36f, -38f, 0f);
+                mainCamera.transform.rotation = Quaternion.Euler(46f, -40f, 0f);
             }
         }
 

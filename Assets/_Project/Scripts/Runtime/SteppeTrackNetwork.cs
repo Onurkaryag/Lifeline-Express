@@ -244,12 +244,22 @@ namespace IronCaravan.Runtime
             return bestCity;
         }
 
+        // Her şehrin ray kenarına tam yanaşmış ama hiçbir ray/manevra hattıyla çakışmayan peron merkezi!
+        public static readonly Vector3[] CityPlatformOffsets =
+        {
+            new Vector3(-3.6f, 0f,  4.2f), // 0: Değirmenköy (ray dibinde, 0 çakışma)
+            new Vector3(-5.0f, 0f, -3.4f), // 1: Demirkaya   (ray dibinde, 0 çakışma)
+            new Vector3(-5.0f, 0f, -1.4f), // 2: Tuzovası    (ray dibinde, 0 çakışma)
+            new Vector3(-3.8f, 0f,  3.2f), // 3: İpekhan     (ray dibinde, 0 çakışma)
+            new Vector3( 1.3f, 0f,  4.4f)  // 4: Kömürtepe   (ray dibinde, 0 çakışma)
+        };
+
         // Her şehrin açık taş yolcu peronundaki bekleme sırası pozisyonu
         public static Vector3 GetCityPlatformPassengerPos(int cityId, int slotIndex)
         {
             if (cityId < 0 || cityId >= CityPositions.Length) cityId = 0;
-            Vector3 center = CityPositions[cityId];
-            return new Vector3(center.x - 4.2f, 0.55f, center.z - 4.5f + (slotIndex * 1.25f));
+            Vector3 plat = CityPositions[cityId] + CityPlatformOffsets[cityId];
+            return new Vector3(plat.x + 0.35f, 0.55f, plat.z - 2.0f + (slotIndex * 1.05f));
         }
     }
 }
