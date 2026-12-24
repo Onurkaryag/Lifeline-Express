@@ -1116,25 +1116,25 @@ namespace IronCaravan.Runtime
             if (_market.IsAllCitiesRevived)
                 return "<color=#66ff88><b>VICTORY! ALL 5 CITIES REVIVED!</b></color> You are free to explore the steppe.";
 
-            // PRESENTATION-READY 7-STEP ONBOARDING: Names the live data structure on every step!
+            // PRESENTATION-READY 7-STEP ONBOARDING: Smooth speakable English + live data structure tag!
             if (_tutorialStep < 7)
             {
                 shouldPulse = true;
                 return _tutorialStep switch
                 {
-                    0 => "<color=#ffeb77><b>STEP 1/7 (DoublyLinkedList):</b></color> Press <b>[2]</b> to attach a Passenger Wagon (50 Gold · 4 seats · +30 Gold/guest).",
-                    1 => "<color=#66ff88><b>✓ Wagon Attached!</b></color> <color=#ffeb77><b>STEP 2/7 (RingQueue FIFO + ObjectPool):</b></color> Press <b>[E]</b> to summon passengers (up to 4)!",
-                    2 => "<color=#66ff88><b>✓ Passengers Queued!</b></color> <color=#ffeb77><b>STEP 3/7 (FIFO Dequeue):</b></color> Press <b>[F]</b> to board before 20s patience runs out!",
-                    3 => "<color=#66ff88><b>✓ Passengers Boarded!</b></color> <color=#ffeb77><b>STEP 4/7 (DoublyLinkedList.AddLast):</b></color> Press <b>[1]</b> to attach a Cargo Wagon (80 Gold · 10t)!",
-                    4 => "<color=#66ff88><b>✓ Cargo Wagon Ready!</b></color> <color=#ffeb77><b>STEP 5/7 (UIScreenStack):</b></color> Open <b>[Market [P]]</b> and accept the active city order (+100 Gold)!",
-                    5 => "<color=#66ff88><b>✓ Order Accepted!</b></color> <color=#ffeb77><b>STEP 6/7 (Custom MergeSort):</b></color> Buy CHEAP (green) order goods in <b>[Market [P]]</b> (10t cap)!",
+                    0 => "<color=#ffeb77><b>STEP 1/7 (DoublyLinkedList):</b></color> Add a 4-seat Passenger Wagon for 50 Gold by pressing <b>[2]</b>.",
+                    1 => "<color=#66ff88><b>✓ Added!</b></color> <color=#ffeb77><b>STEP 2/7 (RingQueue FIFO + ObjectPool):</b></color> Call up to 4 passengers to the platform by pressing <b>[E]</b>.",
+                    2 => "<color=#66ff88><b>✓ Queued!</b></color> <color=#ffeb77><b>STEP 3/7 (FIFO Dequeue + Lazy Cancel):</b></color> Board waiting passengers within 20 seconds by pressing <b>[F]</b>.",
+                    3 => "<color=#66ff88><b>✓ Boarded!</b></color> <color=#ffeb77><b>STEP 4/7 (DoublyLinkedList.AddLast):</b></color> Add a 10-ton Cargo Wagon for 80 Gold by pressing <b>[1]</b>.",
+                    4 => "<color=#66ff88><b>✓ Ready!</b></color> <color=#ffeb77><b>STEP 5/7 (UIScreenStack):</b></color> Open the Market with <b>[P]</b> and accept a city order for +100 Gold.",
+                    5 => "<color=#66ff88><b>✓ Accepted!</b></color> <color=#ffeb77><b>STEP 6/7 (MergeSort + HybridQuickSort):</b></color> Buy cheap green goods in Market <b>[P]</b>, or press <b>[G]</b> for Auto-Load.",
                     _ => _locomotive.CurrentSpeed > 1f
                         ? ""
-                        : $"<color=#66ff88><b>✓ Cargo Loaded!</b></color> <color=#ffeb77><b>STEP 7/7:</b></color> Hold <b>[W]</b> to drive toward <b>{SelectedCityName.ToUpper()}</b>!"
+                        : $"<color=#66ff88><b>✓ Loaded!</b></color> <color=#ffeb77><b>STEP 7/7:</b></color> Drive toward <b>{SelectedCityName.ToUpper()}</b> by holding <b>[W]</b>."
                 };
             }
 
-            // POST-TUTORIAL LIVE STEP GUIDE (1. Drop Off -> 2. Sell -> 3. [M] Route -> 4. [P] Order -> 5. Buy Cheap -> 6. Board -> 7. [W] Drive)
+            // POST-TUTORIAL LIVE STEP GUIDE (Speakable English + data structure tags)
             int nearCity = SteppeTrackNetwork.GetNearestCity(_locomotive.transform.position, 18f);
             if (nearCity >= 0)
             {
@@ -1144,7 +1144,7 @@ namespace IronCaravan.Runtime
                 {
                     shouldPulse = true;
                     int reward = disembarkCount * MarketBoard.PassengerTicketReward;
-                    return $"<color=#ffeb55><b>1. DROP OFF PASSENGERS:</b></color> <b>{disembarkCount} onboard</b> — press <b>[F]</b> to disembark (<b>+{reward} Gold</b>)!";
+                    return $"<color=#ffeb55><b>1. DROP OFF PASSENGERS:</b></color> Drop off <b>{disembarkCount} passengers</b> for <b>+{reward} Gold</b> by pressing <b>[F]</b>.";
                 }
 
                 // 2. SELL PROFITABLE / ORDER GOODS
@@ -1152,35 +1152,35 @@ namespace IronCaravan.Runtime
                 if (_soldAtCityVisit != nearCity && _market.InventoryCount > 0 && HasProfitableCargoForCity(cityHere))
                 {
                     shouldPulse = true;
-                    return "<color=#66ff88><b>2. SELL CARGO:</b></color> Open <b>[Market [P]]</b> and sell goods needed here to complete the order (+100 Gold)!";
+                    return "<color=#66ff88><b>2. SELL CARGO (MarketBoard):</b></color> Open Market <b>[P]</b> and sell needed goods to revive this city for +100 Gold.";
                 }
 
                 // 3. SELECT NEXT ROUTE ON MAP (Dijkstra + MinHeap)
                 if (_locomotive.IsAtRouteGoal)
                 {
                     shouldPulse = true;
-                    return "<color=#88ff99><b>3. PLAN ROUTE (Dijkstra + MinHeap):</b></color> Arrived! Open <b>[Map [M]]</b> to pick your next city!";
+                    return "<color=#88ff99><b>3. PLAN ROUTE (Dijkstra + MinHeap):</b></color> Open Map <b>[M]</b> and choose our next city.";
                 }
 
                 // 4. ACCEPT OPEN ORDER ALONG THE CHOSEN ROUTE
                 if (TryGetNextUnacceptedOrderOnRoute(out CityId nextQuestCity))
                 {
                     shouldPulse = true;
-                    return $"<color=#ffdd66><b>4. ACCEPT ORDER:</b></color> Open <b>[Market [P]]</b> and accept the <b>{CityEn(nextQuestCity).ToUpper()}</b> order (+100 Gold)!";
+                    return $"<color=#ffdd66><b>4. ACCEPT ORDER:</b></color> Open Market <b>[P]</b> and accept the <b>{CityEn(nextQuestCity).ToUpper()}</b> order for +100 Gold.";
                 }
 
                 // 5. BUY CHEAP LOCAL GOODS BEFORE DEPARTING
                 if (CanBuyLocalCheapGoodAt(cityHere) && !HasGoodBoughtAt(cityHere))
                 {
                     shouldPulse = true;
-                    return $"<color=#ffdd66><b>5. BUY CHEAP GOODS (MergeSort):</b></color> Open <b>[Market [P]]</b> and buy cheap (green) goods at {CityEn(cityHere)}!";
+                    return $"<color=#ffdd66><b>5. BUY CHEAP GOODS (MergeSort):</b></color> Open Market <b>[P]</b> and buy cheap green goods at {CityEn(cityHere)}.";
                 }
 
                 // 6. BOARD NEW PASSENGERS FROM PLATFORM
                 if (_locomotive.PassengerCapacity > 0 && StationController.BoardedPassengersCount == 0)
                 {
                     shouldPulse = true;
-                    return "<color=#ffeb77><b>6. BOARD PASSENGERS (RingQueue FIFO):</b></color> Press <b>[E]</b> to summon, then <b>[F]</b> to board (+30 Gold/guest)!";
+                    return "<color=#ffeb77><b>6. BOARD PASSENGERS (RingQueue FIFO):</b></color> Call passengers with <b>[E]</b> and board them with <b>[F]</b> for +30 Gold each.";
                 }
             }
 
@@ -1197,13 +1197,13 @@ namespace IronCaravan.Runtime
                 if (CanBuyLocalCheapGoodAt(startCity) && !HasGoodBoughtAt(startCity))
                 {
                     shouldPulse = true;
-                    return "<color=#ffbb55><b>⚠️ FORGOT CHEAP CARGO!</b></color> Reverse with <b>[S]</b> and buy cheap goods in <b>[Market [P]]</b>!";
+                    return "<color=#ffbb55><b>⚠️ FORGOT CHEAP CARGO!</b></color> Reverse with <b>[S]</b> and buy cheap goods in Market <b>[P]</b>.";
                 }
 
                 if (_locomotive.PassengerCapacity > 0 && StationController.BoardedPassengersCount == 0)
                 {
                     shouldPulse = true;
-                    return "<color=#ffbb55><b>⚠️ FORGOT PASSENGERS!</b></color> Reverse with <b>[S]</b> to the platform and press <b>[E]/[F]</b> (+30 Gold/guest)!";
+                    return "<color=#ffbb55><b>⚠️ FORGOT PASSENGERS!</b></color> Reverse with <b>[S]</b> to the platform and board passengers with <b>[E]</b> / <b>[F]</b>.";
                 }
             }
 
@@ -1214,7 +1214,7 @@ namespace IronCaravan.Runtime
             }
 
             int rem = Mathf.Max(0, Mathf.RoundToInt(SteppeTrackNetwork.TotalRouteLength - _locomotive.CurrentDistance));
-            return $"<color=#99ddff><b>TARGET: {SelectedCityName.ToUpper()}</b></color> — Hold <b>[W]</b> to drive! (Remaining: {rem} m)";
+            return $"<color=#99ddff><b>TARGET: {SelectedCityName.ToUpper()}</b></color> — Drive forward by holding <b>[W]</b> ({rem} m left).";
         }
 
         private bool HasGoodBoughtAt(CityId city)
