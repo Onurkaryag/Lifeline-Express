@@ -848,10 +848,10 @@ namespace IronCaravan.Runtime
             }
 
             GUI.Label(new Rect(x + 20f, y + 64f, w - 40f, 38f),
-                "<size=32><color=#ffdd55><b>IRON CARAVAN</b></color></size>", _titleStyle);
+                "<size=32><color=#ffdd55><b>LIFELINE EXPRESS</b></color></size>", _titleStyle);
             GUI.DrawTexture(new Rect(x + 160f, y + 104f, w - 320f, 1.5f), _borderGoldTex);
             GUI.Label(new Rect(x + 20f, y + 108f, w - 40f, 24f),
-                "<color=#aaddff><b>5-CITY STEPPE RAILWAY · CUSTOM DATA STRUCTURES & STRATEGY</b></color>", _centerBoldStyle);
+                "<color=#aaddff><b>REVIVE FIVE FRONTIER TOWNS · CUSTOM DATA STRUCTURES & STRATEGY</b></color>", _centerBoldStyle);
 
             float pillY = y + 152f;
             float pillW = (w - 84f) / 3f;
@@ -893,7 +893,7 @@ namespace IronCaravan.Runtime
             GUI.Label(new Rect(x + 40f, y + h - 85f, w - 80f, 24f),
                 "<color=#ffdd55><size=13><b>★  CREDITS · DEVELOPER  ★</b></size></color>", _centerBoldStyle);
             GUI.Label(new Rect(x + 40f, y + h - 60f, w - 80f, 28f),
-                "<size=17><color=#ffffff><b>Onur Karyağ</b></color>   <color=#88ccff><b>·  23120954</b></color></size>   <color=#aabbcc><size=13>(DGDE307 · Iron Caravan)</size></color>",
+                "<size=17><color=#ffffff><b>Onur Karyağ</b></color>   <color=#88ccff><b>·  23120954</b></color></size>   <color=#aabbcc><size=13>(DGDE307 · Lifeline Express)</size></color>",
                 _centerBoldStyle);
         }
 
@@ -1112,7 +1112,7 @@ namespace IronCaravan.Runtime
         private string GetLiveOnboardingStep(out bool shouldPulse)
         {
             shouldPulse = false;
-            if (_locomotive == null || _market == null) return "Welcome to Iron Caravan!";
+            if (_locomotive == null || _market == null) return "Welcome to Lifeline Express!";
             if (_market.IsAllCitiesRevived)
                 return "<color=#66ff88><b>VICTORY! ALL 5 CITIES REVIVED!</b></color> You are free to explore the steppe.";
 

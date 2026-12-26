@@ -1,8 +1,8 @@
-# Iron Caravan
+# Lifeline Express
 
 Dil: [English (README.md)](README.md) | **Türkçe**
 
-1887 bozkırında geçen, **Unity 6 (URP, C#)** ile geliştirilmiş 3D izometrik tren sürme, ticaret ve hayatta kalma oyunu. Oyundaki her temel mekanik sıfırdan yazılmış özel veri yapılarıyla çalışır; oyun mantığında hazır `Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort` veya LINQ kullanılmaz.
+Yıllar önce büyük bir felaket sınır yollarını parçaladı; geride yiyeceksiz, demirsiz ve ticaretsiz yavaş yavaş sönen beş izole şehir bıraktı: **Millhaven, Ironrock, Saltplain, Silkkeep ve Coalpeak**. Eski demir raylarda hâlâ çalışan tek bir buharlı lokomotif kaldı: **Lifeline Express**. **Unity 6 (URP, C#)** ile geliştirilen bu 3D izometrik tren, ticaret ve hayatta kalma oyununda her temel mekanik sıfırdan yazılmış özel veri yapılarıyla çalışır; oyun mantığında hazır `Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort` veya LINQ kullanılmaz.
 
 - **Geliştirici:** Onur Karyağ (`23120954`)
 - **Ders:** DGDE307 — Game Development I

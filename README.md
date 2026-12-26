@@ -1,8 +1,8 @@
-# Iron Caravan
+# Lifeline Express
 
 Language: **English** | [Türkçe (README_TR.md)](README_TR.md)
 
-A 3D isometric railway trading, management, and survival game set across the 1887 steppe — built in **Unity 6 (URP, C#)** where every core gameplay mechanic is powered by a custom-built data structure with zero built-in collections (`Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ) in gameplay logic.
+Years ago, a great disaster shattered the frontier roads, leaving five isolated towns—**Millhaven, Ironrock, Saltplain, Silkkeep, and Coalpeak**—slowly fading away without food, iron, or trade. Only one weathered steam locomotive still runs along the old rails: the **Lifeline Express**. Built in **Unity 6 (URP, C#)**, every core gameplay mechanic is powered by a custom-built data structure with zero built-in collections (`Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ) in gameplay logic.
 
 - **Author:** Onur Karyağ (`23120954`)
 - **Course:** DGDE307 — Game Development I

@@ -1,4 +1,4 @@
-# Iron Caravan — Game Design Document (GDD)
+# Lifeline Express — Game Design Document (GDD)
 
 - **Author:** Onur Karyağ (`23120954`)
 - **Course:** DGDE307 — Game Development I
@@ -6,8 +6,8 @@
 
 ---
 
-## 1. High Concept
-**Iron Caravan** is a 3D isometric railway trading and survival game set in 1887 across a fragmented five-city steppe (**Millhaven**, **Ironrock**, **Saltplain**, **Silkkeep**, and **Coalpeak**). Players assemble a modular steam train, haul passengers and regional cargo, build bridges across canyon gaps, outrun salt storms, and defend their caravan against steppe raiders.
+## 1. High Concept & Story
+Years ago, a great disaster shattered the frontier roads, leaving five isolated towns—**Millhaven**, **Ironrock**, **Saltplain**, **Silkkeep**, and **Coalpeak**—slowly fading away without food, iron, or trade. Only one weathered steam locomotive still runs along the old iron rails: the **Lifeline Express**. As its captain, you assemble a modular train, carry passengers and scarce supplies, rebuild broken canyon bridges, outrun salt storms, and defend your caravan against steppe raiders to bring all five towns back to life.
 
 Every gameplay mechanic runs on a custom pure-C# data structure built from scratch without built-in `Stack`, `Queue`, `LinkedList`, `PriorityQueue`, `List.Sort`, `Array.Sort`, or LINQ.
 
